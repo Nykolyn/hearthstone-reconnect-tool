@@ -32,8 +32,7 @@ code.
   waits for a reverse-DNS lookup that never answers. HS Reconnector answers it locally, so the
   rejoin takes well under a second. See [how](docs/how-it-works.md#the-15-second-reconnect-delay-reverse-dns).
 - **Crash guard.** A 4-second cooldown stops accidental double reconnects, which can crash the game.
-- **Small and transparent.** No installer, no network access, no telemetry. The source is about
-  1,200 lines of heavily commented C#.
+- **Small and transparent.** No installer, no network access, no telemetry. The source is available in this repository.
 
 ## Requirements
 
@@ -51,6 +50,39 @@ code.
 4. Start a Battlegrounds game. When combat begins, press **RECONNECT** or **Ctrl+F12**.
    Hearthstone shows *Reconnecting…* and comes back at the end of the fight.
 
+## Window controls
+
+The first launch opens Expanded mode in English. Later launches restore the last view and language.
+Open **Settings** above Instructions or from either context menu. Select English or Russian,
+choose whether the close button exits or hides the window, and send minimized windows to the taskbar or tray.
+**Settings → Hotkeys** changes shortcuts and drag modifiers. Keyboard shortcuts for reconnect and mode switching are global.
+Other bindings work with the app focused. Click a binding and press the new keys. Esc cancels capture.
+Repeat the current shortcut or use Backspace to clear it. Moving always needs a modifier.
+Repeat the resize modifier to disable resizing. Use the wheel for opacity in Minimal mode.
+Click the highlighted capture button with the left or right mouse button to bind that click on RECONNECT.
+Mouse bindings only work on the app button. The tray menu remains available if clicks are reassigned.
+Capturing a shortcut pauses global actions until the dialog closes.
+The **Instructions** window shows saved assignments. The shortcuts below are defaults.
+Right-click the window and choose **Minimal mode** to show the compact button.
+Press **Ctrl+Shift+F11** to switch views. Both use the same reconnect button, **Ctrl+F12**
+global shortcut and four-second cooldown.
+
+- Hold **Ctrl** and drag the center to move either window, or drag an edge or corner to resize it.
+- Scroll over the button to adjust the background opacity. The frame and text stay visible.
+- While open, the app appears in the notification area. Click its icon to bring the current view forward
+  or right-click for its menu. By default the Expanded title bar minimizes to the taskbar.
+- Choose **Minimize to tray** in either view to hide the window and keep the global shortcuts active.
+  Click the notification icon to restore the same view, or right-click it for **Restore** and **Exit**.
+  **Ctrl+Shift+F11** opens the other view. Restarting always opens a visible window.
+- Right-click either window to switch views, toggle **Always on top**, open **Instructions** or exit.
+  The pin setting is shared and defaults to on at launch. In Minimal mode, use **Appearance** to change themes.
+  **Reset appearance** restores the size and position of the active view. In Minimal mode
+  it also restores the Hearthstone theme and 95% opacity. Each view retains its own size and position.
+- Press **Ctrl+W** to exit while either window has focus. Game status appears in Expanded mode.
+- An exclamation mark on **Instructions** means a shortcut is unavailable.
+  Close any other copy or conflicting application and open **Instructions** to retry.
+  If switching is unavailable, right-click the compact button and choose **Expanded mode**.
+
 ## Status line
 
 | Status | Meaning |
@@ -66,7 +98,7 @@ code.
 
 | Problem | Fix |
 |---|---|
-| *Hotkey Ctrl+F12 unavailable (in use)* | Another program already owns Ctrl+F12, for example an HDT reconnect plugin. Close it, or use the button. |
+| Ctrl+F12 unavailable in Instructions | Another program already owns Ctrl+F12, for example an HDT reconnect plugin. Close it, or use the button. |
 | Reconnect works but takes ~15 s | The hosts-file write was blocked. Allow it in your antivirus, or run [`tools/prime-dns.ps1`](tools/prime-dns.ps1) as administrator. |
 | The game crashes after several reconnects in one match | This is a Hearthstone bug. Give it a few seconds between reconnects. |
 | The antivirus flags or deletes the exe | Closing connections and editing the hosts file look suspicious to heuristics. Verify the file (below), add an exception, or build it yourself. |
@@ -107,8 +139,11 @@ naive reconnect takes 15 seconds and why it seeds whole /22 ranges, read
 - **hosts file:** a single block marked `# BEGIN HsReconnector` / `# END HsReconnector` with
   stub names under the reserved `.invalid` domain. The original file is backed up once to
   `hosts.hsreconnector.bak`. Undo it with `tools\prime-dns.ps1 -Remove`, or delete the block.
+- **Window preferences** are stored in the `View3` value under
+  `HKEY_CURRENT_USER\Software\HS Reconnector\Minimal`. It holds the two window positions,
+  both sizes, opacity, theme, last view and language. The `Options2` value stores window behavior and shortcut assignments.
 
-Nothing else. The app keeps no settings files and makes no network requests.
+The app makes no network requests.
 
 ## FAQ
 
