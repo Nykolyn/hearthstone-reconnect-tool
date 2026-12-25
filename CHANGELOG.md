@@ -6,6 +6,16 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Settings for window behavior, shortcut assignments and drag modifiers.
+- English and Russian display languages and automatic restoration of the last view.
+- Optional minimal mode with four themes, adjustable background opacity and saved window preferences.
+- Ctrl+Shift+F11 to switch views and an Instructions window for shortcuts and controls.
+
+### Changed
+- Both views can hide in the notification area. By default the Expanded title bar minimizes to the taskbar.
+- Dark controls in the Expanded window. Shortcut details are now in Instructions.
+
 ## [1.0.0] - 2026-09-19
 
 First public release.

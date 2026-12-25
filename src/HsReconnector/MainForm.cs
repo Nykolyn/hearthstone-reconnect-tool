@@ -7,13 +7,94 @@ using ReconnectorCore;
 
 namespace HsReconnectorApp
 {
-    public class MainForm : Form
+    public partial class MainForm : Form
     {
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint RegisterWindowMessage(string name);
+        private static readonly uint ShellRestart = RegisterWindowMessage("TaskbarCreated");
+
+        [DllImport("user32.dll")]
+        private static extern bool ChangeWindowMessageFilterEx(IntPtr hwnd, uint message, uint action, IntPtr changeFilter);
+        private const uint MSGFLT_ALLOW = 1;
+
+        private NotifyIcon _tray;
+        private Form _hiddenView;
+        private ContextMenuStrip _hiddenMenu;
+        private Form ActiveView => _hiddenView ?? (_compact != null && _compact.Visible ? (Form)_compact : this);
+
+        private void HideToTray()
+        {
+            if (_tray == null || _switching || _hiddenView != null || Disposing) return;
+            var view = ActiveView;
+            _help?.Close();
+            if (view == this) RememberExpanded();
+            else _compact.Remember();
+            _hiddenMenu.Items["restore"].Text = L("Restore", "Восстановить");
+            _hiddenMenu.Items["exit"].Text = L("Exit", "Выход");
+            // Hide preserves the main HWND and both global hotkey registrations.
+            _hiddenView = view;
+            view.Hide();
+            SyncShell(this, EventArgs.Empty);
+        }
+
+        private void RestoreFromTray()
+        {
+            if (_switching || Disposing || IsDisposed) return;
+            var view = ActiveView;
+            if (view.WindowState == FormWindowState.Minimized)
+                view.WindowState = FormWindowState.Normal;
+            if (_hiddenView != null)
+            {
+                view.Bounds = MinimalView.Fit(view.Bounds);
+                view.Show();
+                _hiddenView = null;
+                SyncShell(this, EventArgs.Empty);
+            }
+            view.Activate();
+        }
+
+        private void InitializeTray()
+        {
+            _tray = new NotifyIcon { Text = Text, Icon = Icon ?? SystemIcons.Application };
+            _hiddenMenu = new ContextMenuStrip();
+            DarkUi.Style(_hiddenMenu);
+            _hiddenMenu.Items.Add(new ToolStripMenuItem { Name = "restore" });
+            _hiddenMenu.Items.Add(new ToolStripMenuItem { Name = "exit" });
+            _hiddenMenu.Items["restore"].Click += (s,e) => RestoreFromTray();
+            _hiddenMenu.Items["exit"].Click += (s,e) => Close();
+            _tray.MouseClick += (s,e) =>
+            {
+                if (!_editing && e.Button == MouseButtons.Left) RestoreFromTray();
+            };
+            Resize += SyncShell;
+            VisibleChanged += SyncShell;
+            FormClosed += (s,e) => RemoveTray();
+            Disposed += (s,e) => RemoveTray();
+        }
+
+        private void RemoveTray()
+        {
+            if (_tray == null) return;
+            _tray.Visible = false;
+            _tray.ContextMenuStrip = null;
+            _tray.Dispose();
+            _tray = null;
+            _hiddenMenu.Dispose();
+        }
+
+        private void SyncShell(object sender, EventArgs e)
+        {
+            if (_tray == null || _switching || Disposing || IsDisposed) return;
+            var view = ActiveView;
+            if (view.IsDisposed || view.Disposing || !view.IsHandleCreated) return;
+            _tray.ContextMenuStrip = _hiddenView != null ? _hiddenMenu : view.ContextMenuStrip;
+            _tray.Visible = _hiddenView != null || (view.Visible && !view.ShowInTaskbar);
+        }
+
         private const int WM_HOTKEY = 0x0312;
         private const int HOTKEY_ID = 1;
         private const uint MOD_CONTROL = 0x0002;
         private const uint MOD_NOREPEAT = 0x4000;   // holding the keys fires once, not repeatedly
-        private const uint VK_F12 = 0x7B;
 
         [DllImport("user32.dll")]
         private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
@@ -23,14 +104,14 @@ namespace HsReconnectorApp
 
         private readonly Button _reconnectButton;
         private readonly Label _statusLabel;
-        private readonly Label _hotkeyLabel;
-        private readonly CheckBox _topMostCheck;
         private readonly Timer _cooldownTimer;
         private readonly Timer _statusPollTimer;
         private bool _hotkeyRegistered;
 
         public MainForm()
         {
+            if (!FirstInstance()) return;
+            ShowInTaskbar = true;
             SuspendLayout();
 
             // Every size below is in 96-DPI pixels and gets scaled to the monitor's DPI. The
@@ -41,18 +122,19 @@ namespace HsReconnectorApp
             AutoScaleMode = AutoScaleMode.Dpi;
 
             Text = "HS Reconnector";
-            FormBorderStyle = FormBorderStyle.FixedSingle;
+            FormBorderStyle = FormBorderStyle.None;
             MaximizeBox = false;
+            DoubleBuffered = true;
             ClientSize = new Size(280, 170);
             StartPosition = FormStartPosition.Manual;
             TopMost = true;
-            BackColor = Color.FromArgb(26, 26, 34);
+            BackColor = DarkUi.Canvas;
 
-            _reconnectButton = new Button
+            _reconnectButton = new ReconnectButton
             {
                 Text = "RECONNECT",
                 Font = new Font("Segoe UI", 14f, FontStyle.Bold),
-                ForeColor = Color.White,
+                ForeColor = DarkUi.Ink,
                 BackColor = Color.FromArgb(46, 52, 56),
                 FlatStyle = FlatStyle.Flat,
                 Bounds = new Rectangle(20, 15, 240, 60),
@@ -71,48 +153,18 @@ namespace HsReconnectorApp
                 TextAlign = ContentAlignment.MiddleLeft
             };
 
-            _hotkeyLabel = new Label
-            {
-                Text = "Hotkey: Ctrl+F12 (works in game)",
-                ForeColor = Color.Gray,
-                Font = new Font("Segoe UI", 9f),
-                Bounds = new Rectangle(20, 110, 240, 20),
-                TextAlign = ContentAlignment.MiddleLeft
-            };
-
-            _topMostCheck = new CheckBox
-            {
-                Text = "Always on top",
-                Checked = true,
-                ForeColor = Color.Gainsboro,
-                Font = new Font("Segoe UI", 9f),
-                Bounds = new Rectangle(20, 135, 170, 24)
-            };
-            _topMostCheck.CheckedChanged += (s, e) => TopMost = _topMostCheck.Checked;
-
-            // Version comes from <Version> in Directory.Build.props; shown so bug reports carry it.
-            // Not in the title bar: the window is too narrow for it there.
-            var versionLabel = new Label
-            {
-                Text = "v" + typeof(MainForm).Assembly.GetName().Version.ToString(3),
-                ForeColor = Color.DimGray,
-                Font = new Font("Segoe UI", 8.5f),
-                Bounds = new Rectangle(190, 135, 70, 24),
-                TextAlign = ContentAlignment.MiddleRight
-            };
-
             Controls.Add(_reconnectButton);
             Controls.Add(_statusLabel);
-            Controls.Add(_hotkeyLabel);
-            Controls.Add(_topMostCheck);
-            Controls.Add(versionLabel);
+            InitializeTray();
+            AddMinimalMode();
 
             _cooldownTimer = new Timer { Interval = 4000 };
             _cooldownTimer.Tick += (s, e) =>
             {
                 _cooldownTimer.Stop();
                 _reconnectButton.Enabled = true;
-                _reconnectButton.Text = "RECONNECT";
+                if (ActiveControl == null) ActiveControl = _reconnectButton;
+                CaptionText = "RECONNECT";
             };
 
             _statusPollTimer = new Timer { Interval = 2000 };
@@ -127,7 +179,7 @@ namespace HsReconnectorApp
             }
             else
             {
-                _statusLabel.Text = "Not elevated — restart as admin!";
+                StatusText = "Not elevated — restart as admin!";
                 _statusLabel.ForeColor = Color.OrangeRed;
                 _reconnectButton.Enabled = false;
             }
@@ -139,21 +191,27 @@ namespace HsReconnectorApp
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
-            // Here rather than in the constructor: only now has DPI scaling set the final size.
-            var screen = Screen.PrimaryScreen.WorkingArea;
-            Location = new Point(screen.Right - Width - 20, screen.Bottom - Height - 20);
+            if (_duplicate) return;
+            InitializeExpanded();
+            ApplyLanguage();
         }
 
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            _hotkeyRegistered = RegisterHotKey(Handle, HOTKEY_ID, MOD_CONTROL | MOD_NOREPEAT, VK_F12);
-            if (!_hotkeyRegistered)
-                _hotkeyLabel.Text = "Hotkey Ctrl+F12 unavailable (in use)";
+            if (!_duplicate)
+            {
+                // Explorer runs at a lower integrity level than this elevated window.
+                if (ShellRestart != 0)
+                    ChangeWindowMessageFilterEx(Handle, ShellRestart, MSGFLT_ALLOW, IntPtr.Zero);
+                RegisterShortcuts();
+            }
+            DarkUi.Title(this);
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            if (!_duplicate) RememberExpanded();
             if (_hotkeyRegistered)
                 UnregisterHotKey(Handle, HOTKEY_ID);
             base.OnFormClosed(e);
@@ -161,11 +219,23 @@ namespace HsReconnectorApp
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == WM_HOTKEY && (int)m.WParam == HOTKEY_ID)
+            if (ShellRestart != 0 && m.Msg == ShellRestart && _tray != null)
+            {
+                _tray.Visible = false;
+                BeginInvoke((Action)(() => SyncShell(this, EventArgs.Empty)));
+            }
+            if (m.Msg == WM_HOTKEY && _editing) return;
+            if (m.Msg == WM_HOTKEY && _hotkeyRegistered && (int)m.WParam == HOTKEY_ID)
             {
                 DoReconnect();
                 return;
             }
+            if (m.Msg == WM_HOTKEY && _modeRegistered && (int)m.WParam == ModeHotkey)
+            {
+                SwitchMode(ActiveView == this);
+                return;
+            }
+            if (!_duplicate && ExpandedMessage(ref m)) return;
             base.WndProc(ref m);
         }
 
@@ -181,24 +251,24 @@ namespace HsReconnectorApp
 
                 if (ReverseDnsPrimer.LastError != null)
                 {
-                    _statusLabel.Text = "hosts write blocked — 15s stall stays";
+                    StatusText = "hosts write blocked — 15s stall stays";
                     _statusLabel.ForeColor = Color.OrangeRed;
                 }
                 else if (ReverseDnsPrimer.LastPrimedRange != null)
                 {
-                    _statusLabel.Text = "Ready — DNS primed " + ReverseDnsPrimer.LastPrimedRange;
+                    StatusText = "Ready — DNS primed " + ReverseDnsPrimer.LastPrimedRange;
                     _statusLabel.ForeColor = Color.LightGreen;
                 }
                 else
                 {
-                    _statusLabel.Text = "Hearthstone: running";
+                    StatusText = "Hearthstone: running";
                     _statusLabel.ForeColor = Color.LightGreen;
                 }
             }
             else
             {
-                _statusLabel.Text = "Hearthstone: not running";
-                _statusLabel.ForeColor = Color.Gray;
+                StatusText = "Hearthstone: not running";
+                _statusLabel.ForeColor = Color.White;
             }
         }
 
@@ -207,8 +277,10 @@ namespace HsReconnectorApp
             if (!_reconnectButton.Enabled)
                 return;
 
+            // Avoid moving keyboard focus to the next button during cooldown.
+            if (ActiveControl == _reconnectButton) ActiveControl = null;
             _reconnectButton.Enabled = false;
-            _reconnectButton.Text = "WORKING…";
+            CaptionText = "WORKING…";
 
             // async void: an exception escaping here would take the whole app down, so a failure
             // (e.g. the TCP API could not be loaded) is shown on the button instead.
@@ -232,18 +304,18 @@ namespace HsReconnectorApp
 
             if (!result.HearthstoneRunning)
             {
-                _reconnectButton.Text = "HS NOT RUNNING";
+                CaptionText = "HS NOT RUNNING";
             }
             else if (result.Success)
             {
-                _reconnectButton.Text = "RECONNECTING…";
-                _statusLabel.Text = $"Closed {result.ClosedCount} — {result.Target}";
+                CaptionText = "RECONNECTING…";
+                StatusText = $"Closed {result.ClosedCount} — {result.Target}";
                 _statusLabel.ForeColor = Color.LightGreen;
             }
             else
             {
-                _reconnectButton.Text = "FAILED";
-                _statusLabel.Text = result.Error ?? "Unknown error";
+                CaptionText = "FAILED";
+                StatusText = result.Error ?? "Unknown error";
                 _statusLabel.ForeColor = Color.OrangeRed;
             }
 
