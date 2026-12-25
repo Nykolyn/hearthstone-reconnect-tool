@@ -17,7 +17,7 @@ Deck Tracker.
 
 **[⬇ Download HsReconnector.exe (latest)](https://github.com/Nykolyn/hearthstone-reconnect-tool/releases/latest/download/HsReconnector.exe)**
 
-The file is a single portable exe, about 35 KB, with nothing to install. Every
+The file is a single portable exe, about 120 KB, with nothing to install. Every
 [release](https://github.com/Nykolyn/hearthstone-reconnect-tool/releases) also includes a zip and
 `SHA256SUMS.txt`. You can [verify](#is-the-download-safe) that the exe was built from this source
 code.
@@ -52,15 +52,15 @@ code.
 
 ## Window controls
 
-The first launch opens Expanded mode in English. Later launches restore the last view and language.
+The first launch opens Expanded mode in Russian if the Windows display language is Russian,
+and in English otherwise. Later launches restore the last view and language.
 Open **Settings** above Instructions or from either context menu. Select English or Russian,
 choose whether the close button exits or hides the window, and send minimized windows to the taskbar or tray.
 **Settings → Hotkeys** changes shortcuts and drag modifiers. Keyboard shortcuts for reconnect and mode switching are global.
 Other bindings work with the app focused. Click a binding and press the new keys. Esc cancels capture.
 Repeat the current shortcut or use Backspace to clear it. Moving always needs a modifier.
 Repeat the resize modifier to disable resizing. Use the wheel for opacity in Minimal mode.
-Click the highlighted capture button with the left or right mouse button to bind that click on RECONNECT.
-Mouse bindings only work on the app button. The tray menu remains available if clicks are reassigned.
+Left-click **RECONNECT** to reconnect. Right-click to open the context menu. These clicks are fixed.
 Capturing a shortcut pauses global actions until the dialog closes.
 The **Instructions** window shows saved assignments. The shortcuts below are defaults.
 Right-click the window and choose **Minimal mode** to show the compact button.
@@ -69,8 +69,9 @@ global shortcut and four-second cooldown.
 
 - Hold **Ctrl** and drag the center to move either window, or drag an edge or corner to resize it.
 - Scroll over the button to adjust the background opacity. The frame and text stay visible.
-- While open, the app appears in the notification area. Click its icon to bring the current view forward
-  or right-click for its menu. By default the Expanded title bar minimizes to the taskbar.
+- Expanded mode appears only on the taskbar and minimizes there by default.
+  Minimal mode appears only in the notification area. Click the icon to bring the compact button
+  forward or right-click it for its menu.
 - Choose **Minimize to tray** in either view to hide the window and keep the global shortcuts active.
   Click the notification icon to restore the same view, or right-click it for **Restore** and **Exit**.
   **Ctrl+Shift+F11** opens the other view. Restarting always opens a visible window.

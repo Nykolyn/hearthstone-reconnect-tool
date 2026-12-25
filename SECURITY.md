@@ -18,10 +18,15 @@ this page lists everything it does.
 - The Hearthstone install location, from the running process or the uninstall registry key.
 - The list of TCP connections, filtered to Hearthstone's own.
 
+## Where settings are stored
+
+The app reads and writes window preferences, language and shortcuts under
+`HKCU\Software\HS Reconnector\Minimal` in the current user's registry.
+
 ## What it never does
 
 - No network requests, telemetry, auto-update, or downloads.
-- No settings or other files written, except the hosts block above.
+- No file writes outside the hosts file and its one-time backup described above.
 - No access to Battle.net credentials, game memory, or game files.
 - No DLLs loaded from outside System32 once `Main` starts (`SetDefaultDllDirectories`).
 

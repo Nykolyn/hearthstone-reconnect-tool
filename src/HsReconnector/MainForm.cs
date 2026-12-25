@@ -9,22 +9,15 @@ namespace HsReconnectorApp
 {
     public partial class MainForm : Form
     {
-        // Keep both HWNDs stable. Toggling ShowInTaskbar at runtime recreates the
-        // form handle, which also owns the global shortcuts or layered surface.
-        [ComImport, Guid("56FDF342-FD6D-11D0-958A-006097C9A090"),
-            InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface ITaskbarList
-        {
-            void HrInit();
-            void AddTab(IntPtr window);
-            void DeleteTab(IntPtr window);
-        }
-
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern uint RegisterWindowMessage(string name);
         private static readonly uint ShellRestart = RegisterWindowMessage("TaskbarCreated");
+
+        [DllImport("user32.dll")]
+        private static extern bool ChangeWindowMessageFilterEx(IntPtr hwnd, uint message, uint action, IntPtr changeFilter);
+        private const uint MSGFLT_ALLOW = 1;
+
         private NotifyIcon _tray;
-        private IntPtr _taskbarWindow;
         private Form _hiddenView;
         private ContextMenuStrip _hiddenMenu;
         private Form ActiveView => _hiddenView ?? (_compact != null && _compact.Visible ? (Form)_compact : this);
@@ -60,26 +53,6 @@ namespace HsReconnectorApp
             view.Activate();
         }
 
-        private static bool SetTaskbarTab(IntPtr window, bool add)
-        {
-            ITaskbarList list = null;
-            try
-            {
-                var clsid = new Guid("56FDF344-FD6D-11D0-958A-006097C9A090");
-                list = (ITaskbarList)Activator.CreateInstance(Type.GetTypeFromCLSID(clsid));
-                list.HrInit();
-                if (add) list.AddTab(window);
-                else list.DeleteTab(window);
-                return true;
-            }
-            catch (Exception ex) when (ex is COMException || ex is InvalidCastException ||
-                ex is System.Reflection.TargetInvocationException || ex is UnauthorizedAccessException)
-            {
-                return false;
-            }
-            finally { if (list != null) Marshal.ReleaseComObject(list); }
-        }
-
         private void InitializeTray()
         {
             _tray = new NotifyIcon { Text = Text, Icon = Icon ?? SystemIcons.Application };
@@ -107,31 +80,15 @@ namespace HsReconnectorApp
             _tray.Dispose();
             _tray = null;
             _hiddenMenu.Dispose();
-            if (_taskbarWindow != IntPtr.Zero) SetTaskbarTab(_taskbarWindow, false);
-            _taskbarWindow = IntPtr.Zero;
         }
-
-        internal static IntPtr TaskbarTarget(IntPtr handle, bool visible, FormWindowState state)
-            => visible && state == FormWindowState.Minimized ? handle : IntPtr.Zero;
-
-        internal static bool ShowTrayIcon(bool visible, bool hidden, IntPtr taskbarWindow)
-            => hidden || (visible && taskbarWindow == IntPtr.Zero);
 
         private void SyncShell(object sender, EventArgs e)
         {
             if (_tray == null || _switching || Disposing || IsDisposed) return;
             var view = ActiveView;
             if (view.IsDisposed || view.Disposing || !view.IsHandleCreated) return;
-            var target = _hiddenView != null ? IntPtr.Zero : TaskbarTarget(view.Handle, view.Visible, view.WindowState);
-            if (_taskbarWindow != target)
-            {
-                if (_taskbarWindow != IntPtr.Zero) SetTaskbarTab(_taskbarWindow, false);
-                _taskbarWindow = IntPtr.Zero;
-                if (target != IntPtr.Zero && SetTaskbarTab(target, true)) _taskbarWindow = target;
-            }
-            // Keep a restore path in the notification area if Explorer rejects AddTab.
             _tray.ContextMenuStrip = _hiddenView != null ? _hiddenMenu : view.ContextMenuStrip;
-            _tray.Visible = ShowTrayIcon(view.Visible, _hiddenView != null, _taskbarWindow);
+            _tray.Visible = _hiddenView != null || (view.Visible && !view.ShowInTaskbar);
         }
 
         private const int WM_HOTKEY = 0x0312;
@@ -153,8 +110,8 @@ namespace HsReconnectorApp
 
         public MainForm()
         {
-            ShowInTaskbar = false;
             if (!FirstInstance()) return;
+            ShowInTaskbar = true;
             SuspendLayout();
 
             // Every size below is in 96-DPI pixels and gets scaled to the monitor's DPI. The
@@ -185,8 +142,7 @@ namespace HsReconnectorApp
             };
             _reconnectButton.FlatAppearance.BorderColor = Color.FromArgb(255, 184, 0);
             _reconnectButton.FlatAppearance.BorderSize = 2;
-            _reconnectButton.Click += (s, e) => PrimaryClick();
-            ((ReconnectButton)_reconnectButton).RightAction = () => LocalCommand(Keys.RButton);
+            _reconnectButton.Click += (s, e) => DoReconnect();
 
             _statusLabel = new Label
             {
@@ -207,6 +163,7 @@ namespace HsReconnectorApp
             {
                 _cooldownTimer.Stop();
                 _reconnectButton.Enabled = true;
+                if (ActiveControl == null) ActiveControl = _reconnectButton;
                 CaptionText = "RECONNECT";
             };
 
@@ -242,7 +199,13 @@ namespace HsReconnectorApp
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            if (!_duplicate) RegisterShortcuts();
+            if (!_duplicate)
+            {
+                // Explorer runs at a lower integrity level than this elevated window.
+                if (ShellRestart != 0)
+                    ChangeWindowMessageFilterEx(Handle, ShellRestart, MSGFLT_ALLOW, IntPtr.Zero);
+                RegisterShortcuts();
+            }
             DarkUi.Title(this);
         }
 
@@ -258,7 +221,7 @@ namespace HsReconnectorApp
         {
             if (ShellRestart != 0 && m.Msg == ShellRestart && _tray != null)
             {
-                _taskbarWindow = IntPtr.Zero;
+                _tray.Visible = false;
                 BeginInvoke((Action)(() => SyncShell(this, EventArgs.Empty)));
             }
             if (m.Msg == WM_HOTKEY && _editing) return;
@@ -314,6 +277,8 @@ namespace HsReconnectorApp
             if (!_reconnectButton.Enabled)
                 return;
 
+            // Avoid moving keyboard focus to the next button during cooldown.
+            if (ActiveControl == _reconnectButton) ActiveControl = null;
             _reconnectButton.Enabled = false;
             CaptionText = "WORKING…";
 

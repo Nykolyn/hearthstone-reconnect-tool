@@ -141,8 +141,8 @@ The app has to run elevated, so it treats everything it loads and reads as poten
 - **Hearthstone's log is untrusted input.** The Hearthstone folder is writable by normal users,
   so the parsed address must match a strict IPv4 pattern, and only public ranges ever reach the
   hosts file.
-- **No network access, no settings file, no auto-update.** There's nothing to intercept or
-  replace.
+- **No network requests or auto-update.** The app stores preferences in the current user's
+  registry under `HKCU\Software\HS Reconnector\Minimal`.
 
 This doesn't cover DLLs that Windows loads before `Main` runs, which is why the README suggests
 keeping the exe in a folder only administrators can write to.

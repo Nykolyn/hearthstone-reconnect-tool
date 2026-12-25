@@ -62,6 +62,10 @@ namespace HsReconnectorApp
             SizeChanged += (s,e) => LayoutExpanded();
             RestoreExpanded();
             LayoutExpanded();
+            FocusReconnect();
+            Activated += (s,e) => FocusReconnect();
+            MouseDown += FocusFromBackground;
+            _statusLabel.MouseDown += FocusFromBackground;
             Application.AddMessageFilter(this);
             Disposed += (s,e) =>
             {
@@ -167,10 +171,7 @@ namespace HsReconnectorApp
         bool IMessageFilter.PreFilterMessage(ref Message m)
         {
             if (!Visible || IsDisposed || WindowState != FormWindowState.Normal) return false;
-            const int keyDown=0x100, keyUp=0x101, character=0x102, mouseDown=0x201, doubleClick=0x203;
-            if (m.Msg == keyDown || m.Msg == keyUp || m.Msg == character)
-                return _reconnectButton.IsHandleCreated && m.HWnd == _reconnectButton.Handle &&
-                    (m.WParam == (IntPtr)13 || m.WParam == (IntPtr)32);
+            const int mouseDown=0x201, doubleClick=0x203;
             if (m.Msg != mouseDown && m.Msg != doubleClick) return false;
             if (!_view.Options.Drag(ModifierKeys,true) && !_view.Options.Drag(ModifierKeys,false)) return false;
             var child = Control.FromHandle(m.HWnd);
@@ -190,9 +191,23 @@ namespace HsReconnectorApp
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
+        private void FocusReconnect()
+        {
+            ActiveControl = _reconnectButton.Enabled ? _reconnectButton : null;
+        }
+
+        private void FocusFromBackground(object sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+                FocusReconnect();
+        }
+
         private bool ExpandedMessage(ref Message m)
         {
             if (_captionHeight == 0) return false;
+            const int WM_NCLBUTTONDOWN = 0x00A1, HTCAPTION = 2;
+            if (m.Msg == WM_NCLBUTTONDOWN && m.WParam == (IntPtr)HTCAPTION)
+                FocusReconnect();
             if (m.Msg == 0x00A3 || (m.Msg == 0x0112 && (m.WParam.ToInt64() & 0xfff0) == 0xf030))
             {
                 m.Result = IntPtr.Zero;

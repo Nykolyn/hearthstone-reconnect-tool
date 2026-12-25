@@ -105,7 +105,7 @@ jobs:
           cat >> notes.md <<EOF
 
           ---
-          **Download:** \`HsReconnector.exe\` below (portable, ~35 KB), or the zip. Windows 10/11, asks for administrator rights on start.
+          **Download:** \`HsReconnector.exe\` below (portable, ~120 KB), or the zip. Windows 10/11, asks for administrator rights on start.
 
           **Verify:** compare with \`SHA256SUMS.txt\`, or \`gh attestation verify HsReconnector.exe --repo ${GITHUB_REPOSITORY}\`.
           EOF

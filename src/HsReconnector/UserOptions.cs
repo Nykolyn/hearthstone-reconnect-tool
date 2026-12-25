@@ -6,7 +6,7 @@ namespace HsReconnectorApp
 {
     internal enum Command
     {
-        Reconnect, Switch, Exit, Menu, Pin, Language, Theme, Reset
+        Reconnect, Switch, Exit, Pin, Language, Theme, Reset
     }
 
     internal sealed class UserOptions
@@ -14,7 +14,7 @@ namespace HsReconnectorApp
         private const string Path = @"Software\HS Reconnector\Minimal";
         internal bool CloseToTray, MinimizeToTray;
         internal Keys Move = Keys.Control, Resize = Keys.Control;
-        internal readonly Keys[] Bindings = new Keys[8];
+        internal readonly Keys[] Bindings = new Keys[7];
         internal Keys this[Command command] => Bindings[(int)command];
 
         internal UserOptions()
@@ -24,15 +24,10 @@ namespace HsReconnectorApp
             Bindings[2] = Keys.Control | Keys.W;
         }
 
-        internal bool ReplacesPrimary => Array.IndexOf(Bindings, Keys.LButton) > 0;
-        internal static bool Mouse(Keys k) => k == Keys.LButton || k == Keys.RButton;
-        internal static bool IsGlobal(Keys k) => k != Keys.None && !Mouse(k);
         internal bool Drag(Keys held, bool center) => held != Keys.None && held == (center ? Move : Resize);
 
-        internal static string Name(Keys keys, bool ru = false)
+        internal static string Name(Keys keys)
         {
-            if (keys == Keys.LButton) return ru ? "ЛКМ" : "LMB";
-            if (keys == Keys.RButton) return ru ? "ПКМ" : "RMB";
             string s = ((keys & Keys.Control) != 0 ? "Ctrl+" : "") +
                 ((keys & Keys.Alt) != 0 ? "Alt+" : "") + ((keys & Keys.Shift) != 0 ? "Shift+" : "");
             Keys code = keys & Keys.KeyCode;
@@ -43,7 +38,6 @@ namespace HsReconnectorApp
 
         internal static bool ValidKey(Keys keys, bool global)
         {
-            if (Mouse(keys)) return true;
             int k = (int)(keys & Keys.KeyCode);
             if ((keys & ~(Keys.Control | Keys.Alt | Keys.Shift | Keys.KeyCode)) != 0) return false;
             if (keys == (Keys.Alt | Keys.F4) || keys == (Keys.Control | Keys.Alt | Keys.Delete)) return false;
@@ -79,8 +73,6 @@ namespace HsReconnectorApp
             var result = new UserOptions();
             if (string.IsNullOrEmpty(data) || data.Length > 200) return result;
             var parts = data.Split(',');
-            // Earlier settings included extra bindings after the eight shared commands.
-            if (parts.Length == 15 || parts.Length == 13) Array.Resize(ref parts,12);
             if (parts.Length != result.Bindings.Length + 4) return result;
             int[] n = new int[parts.Length];
             for (int i = 0; i < n.Length; i++)
@@ -101,7 +93,7 @@ namespace HsReconnectorApp
             try
             {
                 using (var key = Registry.CurrentUser.OpenSubKey(Path))
-                    return Decode(key?.GetValue("Options2") as string ?? key?.GetValue("Options1") as string);
+                    return Decode(key?.GetValue("Options2") as string);
             }
             catch (Exception ex) when (StorageError(ex)) { return new UserOptions(); }
         }
@@ -129,7 +121,7 @@ namespace HsReconnectorApp
             ((k & Keys.Control) != 0 ? MOD_CONTROL : 0u) |
             ((k & Keys.Alt) != 0 ? 1u : 0u) | ((k & Keys.Shift) != 0 ? 4u : 0u);
 
-        private bool Bind(int id, Keys k) => UserOptions.IsGlobal(k) && RegisterHotKey(Handle, id, ModifiersFor(k), (uint)(k & Keys.KeyCode));
+        private bool Bind(int id, Keys k) => k != Keys.None && RegisterHotKey(Handle, id, ModifiersFor(k), (uint)(k & Keys.KeyCode));
 
         private void ReleaseBindings()
         {
@@ -152,8 +144,8 @@ namespace HsReconnectorApp
                 ReleaseBindings();
                 _hotkeyRegistered = Bind(HOTKEY_ID, draft[Command.Reconnect]);
                 _modeRegistered = Bind(ModeHotkey, draft[Command.Switch]);
-                int failed = UserOptions.IsGlobal(draft.Bindings[0]) && !_hotkeyRegistered && (hadReconnect || old.Bindings[0] != draft.Bindings[0]) ? 0 :
-                    UserOptions.IsGlobal(draft.Bindings[1]) && !_modeRegistered && (hadSwitch || old.Bindings[1] != draft.Bindings[1]) ? 1 : -1;
+                int failed = draft.Bindings[0] != Keys.None && !_hotkeyRegistered && (hadReconnect || old.Bindings[0] != draft.Bindings[0]) ? 0 :
+                    draft.Bindings[1] != Keys.None && !_modeRegistered && (hadSwitch || old.Bindings[1] != draft.Bindings[1]) ? 1 : -1;
                 if (failed >= 0 || !draft.Save())
                 {
                     ReleaseBindings();
@@ -179,6 +171,7 @@ namespace HsReconnectorApp
                 {
                     RegisterShortcuts();
                     ApplyLanguage();
+                    if (Visible) FocusReconnect();
                     if (reopen) ShowInstructions();
                 }
             }
@@ -196,30 +189,18 @@ namespace HsReconnectorApp
             else Close();
         }
 
-        private bool ReconnectAvailable => _hotkeyRegistered || !UserOptions.IsGlobal(_view.Options.Bindings[0]);
-        private bool SwitchAvailable => _modeRegistered || !UserOptions.IsGlobal(_view.Options.Bindings[1]);
-
-        private void PrimaryClick()
-        {
-            if (!LocalCommand(Keys.LButton)) DoReconnect();
-        }
+        private bool ReconnectAvailable => _hotkeyRegistered || _view.Options[Command.Reconnect] == Keys.None;
+        private bool SwitchAvailable => _modeRegistered || _view.Options[Command.Switch] == Keys.None;
 
         private bool LocalCommand(Keys key)
         {
             if (_editing || key == Keys.None) return false;
             int index = Array.IndexOf(_view.Options.Bindings, key);
-            // Let Windows place an ordinary right-click menu at the pointer.
-            if (index == (int)Command.Menu && key == Keys.RButton) return false;
-            if (index < 0 || (index < 2 && !UserOptions.Mouse(key))) return false;
-            var view = ActiveView;
-            var menu = view.ContextMenuStrip;
+            if (index < 2) return false; // Reconnect and Switch use WM_HOTKEY.
             switch ((Command)index)
             {
-                case Command.Reconnect: DoReconnect(); break;
-                case Command.Switch: SwitchMode(view == this); break;
                 case Command.Exit: Close(); break;
-                case Command.Menu: menu.Show(view, new System.Drawing.Point(view.Width/2,view.Height/2)); break;
-                case Command.Pin: menu.Items["pin"].PerformClick(); break;
+                case Command.Pin: ActiveView.ContextMenuStrip.Items["pin"].PerformClick(); break;
                 case Command.Language: SetLanguage(!_view.Russian); break;
                 case Command.Reset: ResetAppearance(); break;
                 case Command.Theme:

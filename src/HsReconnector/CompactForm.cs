@@ -11,7 +11,8 @@ namespace HsReconnectorApp
         internal Rectangle Button;
         internal Point? Expanded;
         internal Size ExpandedSize;
-        internal bool Russian, StartMinimal;
+        internal bool Russian = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru";
+        internal bool StartMinimal;
         internal UserOptions Options = new UserOptions();
         internal int Opacity = 95;
         internal int Theme = (int)CompactForm.Skin.Hearthlight;
@@ -44,7 +45,7 @@ namespace HsReconnectorApp
             try
             {
                 using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Key))
-                    return key?.GetValue("View3") as string ?? key?.GetValue("View2") as string ?? key?.GetValue("View1") as string;
+                    return key?.GetValue("View3") as string;
             }
             catch (Exception ex) when (Unavailable(ex)) { return null; }
         }
@@ -54,7 +55,7 @@ namespace HsReconnectorApp
             _last = value;
             if (_last == null || _last.Length > 150) return;
             string[] parts = _last.Split(',');
-            if (parts.Length != 9 && parts.Length != 11 && parts.Length != 13) return;
+            if (parts.Length != 13) return;
             int[] v = new int[parts.Length];
             for (int i = 0; i < v.Length; i++)
                 if (!int.TryParse(parts[i], out v[i]) || v[i] < -1000000 || v[i] > 1000000) return;
@@ -63,13 +64,10 @@ namespace HsReconnectorApp
             if (v[4] >= 20 && v[4] <= 95) Opacity = v[4];
             if (v[5] >= 0 && v[5] < 4) Theme = v[5];
             if (v[6] == 1) Expanded = new Point(v[7], v[8]);
-            if (v.Length >= 11 && v[9] > 0 && v[10] > 0 && v[9] <= 32768 && v[10] <= 32768)
+            if (v[9] > 0 && v[10] > 0 && v[9] <= 32768 && v[10] <= 32768)
                 ExpandedSize = new Size(v[9], v[10]);
-            if (v.Length == 13)
-            {
-                StartMinimal = v[11] == 1;
-                Russian = v[12] == 1;
-            }
+            StartMinimal = v[11] == 1;
+            Russian = v[12] == 1;
         }
 
         private static bool Unavailable(Exception ex) => ex is System.IO.IOException ||
@@ -125,6 +123,7 @@ namespace HsReconnectorApp
             catch (UnauthorizedAccessException) { }
             catch (System.IO.IOException) { return true; }
             _duplicate = true;
+            ShowInTaskbar = false;
             Text = "HS Reconnector";
             BackColor = DarkUi.Canvas;
             StartPosition = FormStartPosition.CenterScreen;
@@ -144,9 +143,6 @@ namespace HsReconnectorApp
         private ContextMenuStrip CreateViewMenu(bool minimal)
         {
             var menu = DarkUi.Menu(minimal, TopMost, _view.Russian);
-            var direct = new ToolStripMenuItem { Name = "directReconnect", Available = false };
-            direct.Click += (s,e) => DoReconnect();
-            menu.Items.Insert(0,direct);
             var language = (ToolStripMenuItem)menu.Items["language"];
             language.DropDownItems["ru"].Click += (s,e) => SetLanguage(true);
             language.DropDownItems["en"].Click += (s,e) => SetLanguage(false);
@@ -155,8 +151,6 @@ namespace HsReconnectorApp
             menu.Opening += (s,e) =>
             {
                 if (_editing) { e.Cancel = true; return; }
-                direct.Text = L("Reconnect","Переподключиться");
-                direct.Available = _view.Options.ReplacesPrimary;
                 pin.Checked = TopMost;
                 RefreshMenuKeys(menu);
             };
@@ -297,7 +291,7 @@ namespace HsReconnectorApp
                 RememberExpanded();
                 if (_compact == null)
                 {
-                    _compact = new CompactForm(_view, Bounds, PrimaryClick, CreateViewMenu(true), LocalCommand);
+                    _compact = new CompactForm(_view, Bounds, DoReconnect, CreateViewMenu(true), LocalCommand);
                     _compact.Resize += SyncShell;
                     _compact.VisibleChanged += SyncShell;
                     _compact.FormClosed += (s, e) => { _compact = null; Close(); };
@@ -580,7 +574,6 @@ namespace HsReconnectorApp
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == 0x007B && m.LParam != (IntPtr)(-1) && _localCommand != null && _localCommand(Keys.RButton)) return;
             if (m.Msg == WM_NCHITTEST && DragHeld())
             {
                 Point pos = PointToClient(new Point(unchecked((short)m.LParam.ToInt64()), unchecked((short)(m.LParam.ToInt64() >> 16))));

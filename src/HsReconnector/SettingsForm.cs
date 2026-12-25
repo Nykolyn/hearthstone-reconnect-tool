@@ -20,9 +20,9 @@ namespace HsReconnectorApp
         private int _capture = -1;
         private string T(string en, string ru) => _ru ? ru : en;
         private static readonly string[] English = { "Reconnect · global", "Switch mode · global", "Exit",
-            "Context menu", "Always on top", "Switch language", "Next theme", "Reset appearance" };
+            "Always on top", "Switch language", "Next theme", "Reset appearance" };
         private static readonly string[] Russian = { "Переподключение · глобально", "Смена режима · глобально", "Выход",
-            "Контекстное меню", "Поверх всех окон", "Смена языка", "Следующая тема", "Сбросить оформление" };
+            "Поверх всех окон", "Смена языка", "Следующая тема", "Сбросить оформление" };
 
         internal SettingsForm(Font font, UserOptions current, bool ru,
             Func<UserOptions,bool,string> apply, Action release)
@@ -30,7 +30,7 @@ namespace HsReconnectorApp
             _draft = UserOptions.Decode(current.Encode());
             _release = release;
             _ru = ru;
-            _count = 8;
+            _count = _draft.Bindings.Length;
             _names = new Label[_count+2];
             _values = new Button[_count+2];
             SuspendLayout();
@@ -74,11 +74,6 @@ namespace HsReconnectorApp
                     Bounds = new Rectangle(0,i*40,227,32) };
                 _list.Controls.Add(_names[i]);
                 _values[i] = Add(_list,230,i*40,181,() => Choose(row));
-                _values[i].MouseUp += (s,e) =>
-                {
-                    if (_capture == row && e.Button == MouseButtons.Right && _values[row].ClientRectangle.Contains(e.Location))
-                        Assign(Keys.RButton);
-                };
             }
             _note = new Label { Bounds = new Rectangle(16,313,436,48), ForeColor = DarkUi.Ink };
             Controls.Add(_note);
@@ -158,8 +153,8 @@ namespace HsReconnectorApp
             _defaults.Visible = _hotkeys;
             _note.ForeColor = DarkUi.Ink;
             _note.Text = _hotkeys
-                ? T("Repeat a binding to clear it. Esc cancels. Mouse buttons apply only to RECONNECT. Scroll for more.",
-                    "Повтор снимает назначение. Esc — отмена. ЛКМ и ПКМ работают только на кнопке переподключения. Ниже есть ещё команды.")
+                ? T("Repeat a binding to clear it. Esc cancels. Scroll for more.",
+                    "Повтор снимает назначение. Esc — отмена. Ниже есть ещё команды.")
                 : T("The highlighted option is selected. Exit always closes the app.",
                     "Выбранный вариант выделен. «Выход» всегда закрывает приложение.");
             for (int i=0; i<_values.Length; i++)
@@ -168,10 +163,10 @@ namespace HsReconnectorApp
                 if (i < _count)
                 {
                     _names[i].Text = (_ru ? Russian : English)[i];
-                    if (i < 2 && !UserOptions.IsGlobal(_draft.Bindings[i]))
+                    if (i < 2 && _draft.Bindings[i] == Keys.None)
                         _names[i].Text = _names[i].Text.Split('·')[0].Trim();
                     _values[i].Text = _draft.Bindings[i] == Keys.None ? T("Not set","Не назначено") :
-                        UserOptions.Name(_draft.Bindings[i],_ru);
+                        UserOptions.Name(_draft.Bindings[i]);
                 }
                 else
                 {
@@ -185,16 +180,15 @@ namespace HsReconnectorApp
 
         private void Choose(int row)
         {
-            if (!_hotkeys) return;
-            if (_capture == row) { Assign(Keys.LButton); return; }
+            if (!_hotkeys || _capture == row) return;
             RefreshLabels();
             _release?.Invoke();
             _capture = row;
             _values[row].Text = T("Press keys…","Нажмите клавиши…");
             Highlight(_values[row],true);
             _note.Text = row < _count
-                ? T("Press keys or left/right-click the highlighted button. Repeat to clear. Global shortcuts pause until Settings closes.",
-                    "Нажмите клавиши или ЛКМ/ПКМ по выделенной кнопке. Повтор — сброс. Глобальные команды на паузе до закрытия настроек.")
+                ? T("Press a key combination. Repeat to clear. Global shortcuts pause until Settings closes.",
+                    "Нажмите сочетание клавиш. Повтор — сброс. Глобальные команды на паузе до закрытия настроек.")
                 : T("Press Ctrl, Shift or Alt. Repeat to disable resizing. Moving always needs a modifier.",
                     "Нажмите Ctrl, Shift или Alt. Повтор отключает изменение размера. Для перемещения клавиша обязательна.");
         }

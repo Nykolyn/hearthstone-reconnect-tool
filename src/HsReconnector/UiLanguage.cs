@@ -121,7 +121,7 @@ namespace HsReconnectorApp
             void Key(string name, Command action)
             {
                 if (menu.Items[name] is ToolStripMenuItem item)
-                    item.ShortcutKeyDisplayString = UserOptions.Name(_view.Options[action], _view.Russian);
+                    item.ShortcutKeyDisplayString = UserOptions.Name(_view.Options[action]);
             }
             Key("exit", Command.Exit);
             Key("mode", Command.Switch);

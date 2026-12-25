@@ -115,14 +115,6 @@ namespace HsReconnectorApp
     // Keep the native disabled state during cooldown, but render its caption on dark backgrounds.
     internal sealed class ReconnectButton : Button
     {
-        internal Func<bool> RightAction;
-        protected override void WndProc(ref Message m)
-        {
-            // WM_CONTEXTMENU from a mouse, not Shift+F10 or the keyboard menu key.
-            if (m.Msg == 0x007B && m.LParam != (IntPtr)(-1) && RightAction?.Invoke() == true) return;
-            base.WndProc(ref m);
-        }
-
         protected override void OnPaint(PaintEventArgs e)
         {
             if (Enabled || SystemInformation.HighContrast) { base.OnPaint(e); return; }
@@ -176,19 +168,19 @@ namespace HsReconnectorApp
                 Controls.Add(right);
                 top += height + (primary ? 3 : 0);
             }
-            string K(Command c) => options[c] == Keys.None ? T("Not set","Не назначено") : UserOptions.Name(options[c],ru);
-            string WithKey(Command c, string label) => options[c] == Keys.None ||
-                (c == Command.Menu && options[c] == Keys.RButton) ? label : label + " · " + K(c);
-            bool remappedRight = Array.IndexOf(options.Bindings, Keys.RButton) >= 0 && options[Command.Menu] != Keys.RButton;
-            Pair(WithKey(Command.Menu, remappedRight ? T("Tray menu","Меню в трее") : T("Right-click", "Правая кнопка мыши")),
+            string K(Command c) => options[c] == Keys.None ? T("Not set","Не назначено") : UserOptions.Name(options[c]);
+            string WithKey(Command c, string label) => options[c] == Keys.None ? label : label + " · " + K(c);
+            Pair(T("Right-click", "Правая кнопка мыши"),
                 T("Switch modes, change settings or exit", "Смена режима, настройки и выход"), true);
             Pair(K(Command.Reconnect), reconnect
                 ? T("Reconnect to the Hearthstone server", "Переподключиться к серверу Hearthstone")
-                : T("Unavailable. Use the button or menu.", "Недоступно. Используйте кнопку или меню."), true, reconnect);
+                : T("Unavailable. Use the button.", "Недоступно. Используйте кнопку."), true, reconnect);
             Pair(K(Command.Switch), mode
                 ? T("Switch between Expanded and Minimal", "Смена расширенного и компактного режимов")
-                : T("Unavailable. Use the tray menu.", "Недоступно. Используйте меню в трее."), true, mode);
+                : T("Unavailable. Right-click the window.", "Недоступно. Нажмите ПКМ по окну."), true, mode);
             top += 8;
+            Pair(T("Enter or Space", "Enter или пробел"),
+                T("Reconnect in Expanded mode", "Переподключение в расширенном режиме"));
             Pair(WithKey(Command.Pin, T("Always on top","Поверх всех окон")), T("Keeps the app above other windows", "Оставляет приложение поверх других окон"));
             Pair(WithKey(Command.Language, T("Language","Язык")), T("Changes the language of the entire interface", "Меняет язык всего интерфейса"));
             Pair(WithKey(Command.Theme, T("Theme","Тема")), T("Changes the look of the compact button", "Меняет оформление компактной кнопки"));
