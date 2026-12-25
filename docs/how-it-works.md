@@ -151,7 +151,11 @@ keeping the exe in a folder only administrators can write to.
 
 ```
 src/HsReconnector/Program.cs     Entry point, DLL-search hardening
-src/HsReconnector/MainForm.cs    The window, Ctrl+F12 hotkey, status polling, cooldown
+src/HsReconnector/MainForm.cs    The window, tray, hotkeys, status polling, cooldown
+src/HsReconnector/ExpandedView.cs, CompactForm.cs, ButtonSurface.cs, ButtonArt.cs
+                                 The two views and the compact button drawing
+src/HsReconnector/SettingsForm.cs, UserOptions.cs, UiLanguage.cs, DarkUi.cs
+                                 Settings, saved shortcuts, translations, dark theme
 src/HsReconnector/app.manifest   requireAdministrator, DPI awareness
 src/Shared/ReconnectCore.cs      TCP enumeration and the disconnect
 src/Shared/GameServerLocator.cs  Finds the game server in Hearthstone's log
@@ -160,6 +164,6 @@ tools/prime-dns.ps1              Apply or undo the hosts-file fix by hand
 build.ps1                        Build, check, package
 ```
 
-`src/Shared` has no UI or HDT dependencies. The same core also powers the
-[Hearthstone Deck Tracker plugin](https://github.com/Nykolyn/hearthstone-reconnect-hdt-plugin).
-Keep the two copies in sync.
+`src/Shared` has no UI or HDT dependencies. The same core powered the
+[Hearthstone Deck Tracker plugin](https://github.com/Nykolyn/hearthstone-reconnect-hdt-plugin),
+which is no longer maintained because HDT dropped plugin support.

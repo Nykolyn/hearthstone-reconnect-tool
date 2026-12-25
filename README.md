@@ -6,169 +6,123 @@
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-A free, open-source **Hearthstone reconnect tool**. One click, or **Ctrl+F12** in game, makes
-Hearthstone drop its connection and **reconnect to the match in progress**. It is the fastest way
-to **skip Battlegrounds combat animations**. It runs on its own and does **not** need Hearthstone
-Deck Tracker.
+A free, open-source **Hearthstone reconnect tool** that lets you **skip Battlegrounds combat
+animations**. Press one button, or **Ctrl+F12** in game, and Hearthstone reconnects to the match
+you're already in. It's a standalone app and doesn't need Hearthstone Deck Tracker.
 
-![HS Reconnector window: RECONNECT button, status "Ready - DNS primed", Ctrl+F12 hotkey](docs/images/hs-reconnector.png)
+**[⬇ Download HsReconnector.exe](https://github.com/Nykolyn/hearthstone-reconnect-tool/releases/latest/download/HsReconnector.exe)**
+(about 120 KB, nothing to install)
 
-## Download
+![HS Reconnector main window with the RECONNECT button, the status line, Settings and Instructions](docs/images/hs-reconnector.png)
 
-**[⬇ Download HsReconnector.exe (latest)](https://github.com/Nykolyn/hearthstone-reconnect-tool/releases/latest/download/HsReconnector.exe)**
+## How to use it
 
-The file is a single portable exe, about 120 KB, with nothing to install. Every
-[release](https://github.com/Nykolyn/hearthstone-reconnect-tool/releases) also includes a zip and
-`SHA256SUMS.txt`. You can [verify](#is-the-download-safe) that the exe was built from this source
-code.
+1. [Download the exe](https://github.com/Nykolyn/hearthstone-reconnect-tool/releases/latest/download/HsReconnector.exe)
+   and put it in a folder of its own. `C:\Program Files\HS Reconnector\` is the
+   [safest place](SECURITY.md#where-to-keep-the-exe).
+2. Run it and accept the administrator prompt. If SmartScreen says *"Windows protected your PC"*,
+   click **More info → Run anyway**. The exe isn't code-signed, but you can
+   [check it yourself](#is-the-download-safe).
+3. Start a Battlegrounds game. When combat begins, press **RECONNECT** or **Ctrl+F12**.
+   Hearthstone shows *Reconnecting…* and comes back at the end of the fight.
+
+You need Windows 10 (1903 or newer) or Windows 11.
 
 ## Features
 
-- **One-click reconnect.** A small always-on-top window with a big **RECONNECT** button.
-- **Global hotkey Ctrl+F12.** Works while Hearthstone is focused, so you never alt-tab mid-fight.
-- **Closes only the game-server connection.** The Battle.net session stays up, so there is no
-  re-login and no "reconnect failed" screen.
-- **Fixes the ~15-second reconnect delay.** Hearthstone freezes for ~15 s on every connect while it
-  waits for a reverse-DNS lookup that never answers. HS Reconnector answers it locally, so the
-  rejoin takes well under a second. See [how](docs/how-it-works.md#the-15-second-reconnect-delay-reverse-dns).
-- **Crash guard.** A 4-second cooldown stops accidental double reconnects, which can crash the game.
-- **Small and transparent.** No installer, no network access, no telemetry. The source is available in this repository.
+- Reconnects with one click, or with a global hotkey while Hearthstone has focus.
+- Closes only the game-server connection. You stay logged in to Battle.net.
+- Removes the [15-second wait](docs/how-it-works.md#the-15-second-reconnect-delay-reverse-dns)
+  Hearthstone normally adds to every reconnect.
+- Waits 4 seconds between reconnects, because reconnecting twice in a row can crash the game.
+- Has a compact button with four themes, adjustable opacity and any size you like.
+- Lets you change the hotkeys and hide the app in the tray.
+- Speaks English and Russian. The first launch follows your Windows language.
 
-## Requirements
+### Compact mode
 
-- Windows 10 or 11. The .NET Framework 4.8 it needs is built into Windows 10 1903+ and Windows 11.
-- Administrator rights. Windows only lets an elevated program close another program's
-  connection, so the app shows a UAC prompt on start.
+Right-click the window and choose **Minimal mode**, or press **Ctrl+Shift+F11**. Hold **Ctrl** and
+drag to move the button, and use the mouse wheel to change its opacity.
 
-## Quick start
+![The compact RECONNECT button in four themes: Hearthstone, Graphite, Tavern and Arcane](docs/images/compact-themes.png)
 
-1. [Download `HsReconnector.exe`](https://github.com/Nykolyn/hearthstone-reconnect-tool/releases/latest/download/HsReconnector.exe).
-2. Move it into a folder of its own. `C:\Program Files\HS Reconnector\` is best, because only
-   administrators can write there (see [why](SECURITY.md#where-to-keep-the-exe)).
-3. Run it and accept the UAC prompt. If Windows SmartScreen says *"Windows protected your PC"*,
-   click **More info → Run anyway**. The exe isn't code-signed; see [below](#is-the-download-safe).
-4. Start a Battlegrounds game. When combat begins, press **RECONNECT** or **Ctrl+F12**.
-   Hearthstone shows *Reconnecting…* and comes back at the end of the fight.
+### Settings
 
-## Window controls
+![The Hotkeys page in Settings](docs/images/settings-hotkeys.png)
 
-The first launch opens Expanded mode in Russian if the Windows display language is Russian,
-and in English otherwise. Later launches restore the last view and language.
-Open **Settings** above Instructions or from either context menu. Select English or Russian,
-choose whether the close button exits or hides the window, and send minimized windows to the taskbar or tray.
-**Settings → Hotkeys** changes shortcuts and drag modifiers. Keyboard shortcuts for reconnect and mode switching are global.
-Other bindings work with the app focused. Click a binding and press the new keys. Esc cancels capture.
-Repeat the current shortcut or use Backspace to clear it. Moving always needs a modifier.
-Repeat the resize modifier to disable resizing. Use the wheel for opacity in Minimal mode.
-Left-click **RECONNECT** to reconnect. Right-click to open the context menu. These clicks are fixed.
-Capturing a shortcut pauses global actions until the dialog closes.
-The **Instructions** window shows saved assignments. The shortcuts below are defaults.
-Right-click the window and choose **Minimal mode** to show the compact button.
-Press **Ctrl+Shift+F11** to switch views. Both use the same reconnect button, **Ctrl+F12**
-global shortcut and four-second cooldown.
+The [usage guide](docs/usage.md) covers every control, shortcut and status message.
 
-- Hold **Ctrl** and drag the center to move either window, or drag an edge or corner to resize it.
-- Scroll over the button to adjust the background opacity. The frame and text stay visible.
-- Expanded mode appears only on the taskbar and minimizes there by default.
-  Minimal mode appears only in the notification area. Click the icon to bring the compact button
-  forward or right-click it for its menu.
-- Choose **Minimize to tray** in either view to hide the window and keep the global shortcuts active.
-  Click the notification icon to restore the same view, or right-click it for **Restore** and **Exit**.
-  **Ctrl+Shift+F11** opens the other view. Restarting always opens a visible window.
-- Right-click either window to switch views, toggle **Always on top**, open **Instructions** or exit.
-  The pin setting is shared and defaults to on at launch. In Minimal mode, use **Appearance** to change themes.
-  **Reset appearance** restores the size and position of the active view. In Minimal mode
-  it also restores the Hearthstone theme and 95% opacity. Each view retains its own size and position.
-- Press **Ctrl+W** to exit while either window has focus. Game status appears in Expanded mode.
-- An exclamation mark on **Instructions** means a shortcut is unavailable.
-  Close any other copy or conflicting application and open **Instructions** to retry.
-  If switching is unavailable, right-click the compact button and choose **Expanded mode**.
+## How it works
 
-## Status line
-
-| Status | Meaning |
-|---|---|
-| `Hearthstone: not running` | Start the game. |
-| `Hearthstone: running` / `Ready — DNS primed x.x.x.x/22` | Ready. The DNS fix is active for that server range. |
-| `Closed 1 — game server x.x.x.x:3724` | Reconnect triggered. |
-| `No game-server connection — are you in a match?` | You pressed it outside a match. Nothing was closed. |
-| `hosts write blocked — 15s stall stays` | Something, usually an antivirus, blocked the hosts-file write. Reconnect still works, just slower. |
-| `Not elevated — restart as admin!` | The app is running without administrator rights. |
+The app finds the current game server in Hearthstone's own network log and closes that one
+connection. Hearthstone then rejoins the match by itself. The Battle.net connection is never
+touched. [How it works](docs/how-it-works.md) has the technical details.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| Ctrl+F12 unavailable in Instructions | Another program already owns Ctrl+F12, for example an HDT reconnect plugin. Close it, or use the button. |
-| Reconnect works but takes ~15 s | The hosts-file write was blocked. Allow it in your antivirus, or run [`tools/prime-dns.ps1`](tools/prime-dns.ps1) as administrator. |
-| The game crashes after several reconnects in one match | This is a Hearthstone bug. Give it a few seconds between reconnects. |
-| The antivirus flags or deletes the exe | Closing connections and editing the hosts file look suspicious to heuristics. Verify the file (below), add an exception, or build it yourself. |
+| **Instructions** shows an exclamation mark | Another program is using one of the hotkeys. Close it, or pick another shortcut in **Settings → Hotkeys**. |
+| Reconnecting takes about 15 seconds | Something blocked the change to the hosts file, usually an antivirus. Allow it, or run [`tools/prime-dns.ps1`](tools/prime-dns.ps1) as administrator. |
+| The game crashes after several reconnects in one match | This is a Hearthstone bug. Wait a few seconds between reconnects. |
+| The antivirus flags or deletes the exe | Closing connections and editing the hosts file look suspicious to it. [Verify the file](#is-the-download-safe), then add an exception. |
 
 ## Is the download safe?
 
-The app needs administrator rights, so don't take the exe on trust. Check it in one of these ways:
+The app runs as administrator, so don't take the exe on trust:
 
-- **Build provenance.** Each release is built by GitHub Actions from the tagged commit, with a
-  signed [build attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations).
-  With the [GitHub CLI](https://cli.github.com/):
+- **Check where it was built.** GitHub Actions builds every release from this source code and signs
+  it. With the [GitHub CLI](https://cli.github.com/):
   ```powershell
   gh attestation verify HsReconnector.exe --repo Nykolyn/hearthstone-reconnect-tool
   ```
-- **Checksum.** Compare the output of `Get-FileHash HsReconnector.exe` with `SHA256SUMS.txt` from
-  the same release.
-- **Build it yourself.** See [Building from source](#building-from-source). Compilation is
-  deterministic and embeds no machine-specific paths. A byte-identical exe additionally needs
-  the exact .NET SDK version the release was built with, which is shown in the workflow log.
+- **Check the hash.** Compare `Get-FileHash HsReconnector.exe` with `SHA256SUMS.txt` from the same
+  release.
+- **Build it yourself.** See [Building from source](#building-from-source).
 
-[SECURITY.md](SECURITY.md) lists everything the app does with its rights.
+The app makes no network requests and has no telemetry. It changes three things on your PC:
 
-## How it works
+- **The game connection.** It closes only the game-server connection that belongs to `Hearthstone.exe`.
+- **The hosts file.** It adds one block marked `# BEGIN HsReconnector` / `# END HsReconnector` and
+  backs up the original once to `hosts.hsreconnector.bak`. To undo it, run
+  `tools\prime-dns.ps1 -Remove` or delete the block.
+- **The registry.** It keeps your settings in `HKEY_CURRENT_USER\Software\HS Reconnector`.
 
-In short, the app:
-
-1. finds Hearthstone's current game server in its own network log (`GameNetLogger.log`);
-2. closes that one TCP connection through the Windows `SetTcpEntry` API;
-3. lets Hearthstone rejoin the match by itself.
-
-Port 1119 (Battle.net) and the web ports are never touched. For the full story, including why a
-naive reconnect takes 15 seconds and why it seeds whole /22 ranges, read
-**[docs/how-it-works.md](docs/how-it-works.md)**.
-
-## What it changes on your PC
-
-- **TCP connections:** only the game-server connection owned by `Hearthstone.exe`.
-- **hosts file:** a single block marked `# BEGIN HsReconnector` / `# END HsReconnector` with
-  stub names under the reserved `.invalid` domain. The original file is backed up once to
-  `hosts.hsreconnector.bak`. Undo it with `tools\prime-dns.ps1 -Remove`, or delete the block.
-- **Window preferences** are stored in the `View3` value under
-  `HKEY_CURRENT_USER\Software\HS Reconnector\Minimal`. It holds the two window positions,
-  both sizes, opacity, theme, last view and language. The `Options2` value stores window behavior and shortcut assignments.
-
-The app makes no network requests.
+[SECURITY.md](SECURITY.md) has the full list.
 
 ## FAQ
 
-**Is this a cheat? Can I get banned?**
-It doesn't read or modify game memory or files. It closes one network connection, which is the
-same thing that happens when your Wi-Fi drops for a moment. Forcing disconnects is still a gray
-area in Blizzard's Terms of Service, so use it at your own risk.
+**Can I get banned for this?**
+The app doesn't read or change game memory or game files. It closes one network connection, much
+like your Wi-Fi dropping for a moment. Forcing disconnects is still a gray area in Blizzard's Terms
+of Service, so use it at your own risk.
 
-**Does it work with Hearthstone Deck Tracker?**
-Yes, both run side by side. If you already use HDT, you may prefer the
-[HDT plugin version](https://github.com/Nykolyn/hearthstone-reconnect-hdt-plugin), which adds the
-button to HDT's overlay instead of a separate window. Use one or the other: only one program can
-own Ctrl+F12, and the first one started gets it.
+**Why does it need administrator rights?**
+Windows only lets an elevated program close another program's connection or edit the hosts file.
 
-**Mac or Linux?**
-No. The tool relies on Windows-only APIs.
+**Does it work alongside Hearthstone Deck Tracker?**
+Yes. The two run side by side.
 
-**Why does it need admin rights?**
-Windows only lets an elevated process close another process's TCP connection, and the hosts
-file is admin-only too.
+**What happened to the HDT plugin?**
+HDT stopped supporting plugins on November 30, 2026, starting with version 1.61. The
+[old plugin](https://github.com/Nykolyn/hearthstone-reconnect-hdt-plugin) is no longer maintained,
+and this app replaces it.
+
+**Is there a Mac or Linux version?**
+No. The app relies on Windows-only APIs.
+
+## What's next
+
+HS Reconnector is the first piece of something bigger. I'm planning a full set of standalone
+Hearthstone tools with its own plugin support and many more features, and none of it will depend on
+HDT. There's no release date yet. To hear about it, click **Watch → Custom → Releases** at the top
+of this page.
+
+If there's a feature or a plugin you miss, [open an issue](../../issues/new) and tell me about it.
 
 ## Building from source
 
-Requires the [.NET SDK](https://dotnet.microsoft.com/download) (8 or newer). No other dependencies.
+You need the [.NET SDK](https://dotnet.microsoft.com/download), version 8 or newer.
 
 ```powershell
 git clone https://github.com/Nykolyn/hearthstone-reconnect-tool.git
@@ -176,38 +130,25 @@ cd hearthstone-reconnect-tool
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-The exe lands in `artifacts\`. `build.ps1 -Package` also creates the release zip and checksums.
-The build checks that the exe still requests administrator rights and embeds no path from the
-build machine.
+The exe lands in `artifacts\`. Add `-Package` to get the release zip and checksums too. The build is
+deterministic, but a byte-identical exe also needs the same .NET SDK version as the release, which
+is shown in the workflow log.
 
-## Versioning and releases
-
-The project follows [Semantic Versioning](https://semver.org/). The version lives in one place,
-[`Directory.Build.props`](Directory.Build.props), and the app shows it in the bottom-right corner.
-Changes are listed in [CHANGELOG.md](CHANGELOG.md).
-
-To publish a release, bump `<Version>` and the changelog, commit, then push a tag
-(`git tag v1.2.3 && git push origin v1.2.3`). CI checks that the tag matches, then builds the
-exe, attests it, and publishes the GitHub Release.
+To publish a release, bump `<Version>` in [`Directory.Build.props`](Directory.Build.props), update
+[CHANGELOG.md](CHANGELOG.md), commit, and push a tag such as `v1.2.3`. CI builds and publishes it.
 
 ## Contributing
 
 Bug reports and pull requests are welcome. Please use the
 [bug report form](../../issues/new?template=bug_report.yml) and remove personal data from logs.
-Report security issues privately; see [SECURITY.md](SECURITY.md).
+Report security issues privately, as described in [SECURITY.md](SECURITY.md).
 
-## Related
+Thanks to [GlebTerehov](https://github.com/GlebTerehov) for the 1.1 interface.
 
-- [Hearthstone Reconnect Plugin for HDT](https://github.com/Nykolyn/hearthstone-reconnect-hdt-plugin):
-  the same reconnect as a Hearthstone Deck Tracker plugin, with an overlay button.
-- [HDT-Reconnector](https://github.com/haoruan/HDT-Reconnector) and
-  [HsReconnectTool](https://github.com/Vaiz/HsReconnectTool) use the same `SetTcpEntry` technique.
-
-## Disclaimer
-
-Not affiliated with or endorsed by Blizzard Entertainment. Hearthstone® is a trademark of
-Blizzard Entertainment, Inc. Provided "as is", without warranty. See [LICENSE](LICENSE).
+[HDT-Reconnector](https://github.com/haoruan/HDT-Reconnector) and
+[HsReconnectTool](https://github.com/Vaiz/HsReconnectTool) use the same `SetTcpEntry` technique.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Not affiliated with or endorsed by Blizzard Entertainment. Hearthstone® is a
+trademark of Blizzard Entertainment, Inc.

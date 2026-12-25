@@ -6,15 +6,26 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-26
+
+New interface by [GlebTerehov](https://github.com/GlebTerehov) in
+[#4](https://github.com/Nykolyn/hearthstone-reconnect-tool/pull/4).
+
 ### Added
-- Settings for window behavior, shortcut assignments and drag modifiers.
-- English and Russian display languages and automatic restoration of the last view.
-- Optional minimal mode with four themes, adjustable background opacity and saved window preferences.
-- Ctrl+Shift+F11 to switch views and an Instructions window for shortcuts and controls.
+- Minimal mode: a compact button with four themes, adjustable background opacity and any size.
+- Ctrl+Shift+F11 to switch between the two views.
+- Settings for the language, the close and minimize buttons, hotkeys and drag keys.
+- English and Russian interface. The first launch follows the Windows display language.
+- Hiding either view in the notification area with the hotkeys still working.
+- The app remembers the last view, window positions, sizes, theme and opacity.
+- An Instructions window that lists the current shortcuts.
+- A message when a second copy is started.
 
 ### Changed
-- Both views can hide in the notification area. By default the Expanded title bar minimizes to the taskbar.
-- Dark controls in the Expanded window. Shortcut details are now in Instructions.
+- Dark window with its own title bar. The version is now shown there.
+- **Always on top** moved to the right-click menu, and hotkey details moved to Instructions.
+- Preferences are stored in `HKEY_CURRENT_USER\Software\HS Reconnector`. Version 1.0.0 saved nothing.
+- Shorter README, with the details moved to `docs/usage.md`.
 
 ## [1.0.0] - 2026-09-19
 
@@ -54,5 +65,6 @@ First public release.
   query and the read. The read is now retried.
 - Process handles are released after each status poll.
 
-[Unreleased]: https://github.com/Nykolyn/hearthstone-reconnect-tool/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Nykolyn/hearthstone-reconnect-tool/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Nykolyn/hearthstone-reconnect-tool/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Nykolyn/hearthstone-reconnect-tool/releases/tag/v1.0.0

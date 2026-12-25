@@ -13,8 +13,8 @@ body:
     id: version
     attributes:
       label: HS Reconnector version
-      description: Shown in the bottom-right corner of the window.
-      placeholder: v1.0.0
+      description: Shown in the title bar of the main window.
+      placeholder: v1.1.0
     validations:
       required: true
   - type: input
