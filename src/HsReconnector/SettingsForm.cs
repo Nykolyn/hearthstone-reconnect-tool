@@ -35,8 +35,6 @@ namespace HsReconnectorApp
             _values = new Button[_count+2];
             SuspendLayout();
             Font = font;
-            AutoScaleDimensions = new SizeF(96,96);
-            AutoScaleMode = AutoScaleMode.Dpi;
             BackColor = DarkUi.Canvas;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MinimizeBox = MaximizeBox = ShowInTaskbar = ShowIcon = false;
@@ -94,6 +92,9 @@ namespace HsReconnectorApp
             CancelButton = _cancel;
             ClientSize = new Size(468,418);
             Page(false);
+            // Last, so the finished window is scaled once. Set earlier, labels are scaled again as they are added.
+            AutoScaleDimensions = new SizeF(96, 96);
+            AutoScaleMode = AutoScaleMode.Dpi;
             ResumeLayout(true);
         }
 
