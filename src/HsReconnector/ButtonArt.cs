@@ -238,8 +238,7 @@ namespace HsReconnectorApp
             {
                 var box = CaptionBox(_buttonText, plain);
                 if (box.Width <= 0 || box.Height <= 0) return;
-                float scale = Math.Min((w - (plain ? 20 : hearth ? 70 : 58) * unit) / box.Width, (plain ? 0.29f : hearth ? .265f : 0.25f) * h / box.Height);
-                scale = Math.Min(scale, (plain ? 21f : hearth ? 20f : 19f) * Math.Min(w / 210f + .08f, h / 56f) / 100);
+                float scale = CaptionScale(_buttonText, _skin, size);
                 if (_isPressed) scale *= .965f;
                 float dx = w / 2 - (box.Left + box.Width / 2) * scale;
                 float dy = h / 2 - (box.Top + box.Height / 2) * scale + (_isPressed ? unit : 0);
@@ -307,9 +306,21 @@ namespace HsReconnectorApp
             return path;
         }
 
+        internal static float CaptionScale(string text, Skin skin, Size size)
+        {
+            bool plain = skin == Skin.Graphite, hearth = skin == Skin.Hearthlight;
+            float w = size.Width, h = size.Height, unit = Math.Min(w / 210f, h / 56f);
+            // The turns count down too: all of them get the size of the longest one.
+            text = Regex.Replace(text, "^AUTO IN .*", "AUTO IN 00 TURNS");
+            text = Regex.Replace(text, "^АВТО ЧЕРЕЗ .*", "АВТО ЧЕРЕЗ 00 БОЁВ");
+            var box = CaptionBox(text, plain);
+            float scale = Math.Min((w - (plain ? 20 : hearth ? 70 : 58) * unit) / box.Width, (plain ? 0.29f : hearth ? .265f : 0.25f) * h / box.Height);
+            return Math.Min(scale, (plain ? 21f : hearth ? 20f : 19f) * Math.Min(w / 210f + .08f, h / 56f) / 100);
+        }
+
         // The space a caption is fitted into. It ignores which digits and accents the caption has,
         // so a countdown keeps its size and place.
-        internal static RectangleF CaptionBox(string text, bool plain)
+        private static RectangleF CaptionBox(string text, bool plain)
         {
             using (var wide = Caption(Regex.Replace(text, "[0-9]", "0"), plain))
             using (var tall = Caption("O", plain))

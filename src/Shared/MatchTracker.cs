@@ -86,6 +86,7 @@ namespace ReconnectorCore
                             _battlegrounds = _duos = false;
                         }
                         _created = at;
+                        _fight = 0;   // a reconnect snapshot brings the turn back
                         _fightDone = false;
                         _fightStarted = DateTime.MinValue;
                         _turnAt = DateTime.MinValue;

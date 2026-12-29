@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -108,6 +109,10 @@ internal static class Program
             p.Feed(line, Now);
         s = p.State;
         Check("reconnect snapshot: no fight start", s.InMatch && s.Fight == 8 && s.FightStarted == DateTime.MinValue && !s.FightDone);
+        var next = Fight(at, 10);   // the end of a match is read later than the start of the next one
+        next.Feed(Create(again), Now);
+        next.Feed(GameType(again, "GT_BATTLEGROUNDS"), Now);
+        Check("a new match does not show the last match's turn", next.State.InMatch && next.State.Fight == 0);
         Check("reconnect snapshot keeps the estimate", s.NextFight == at.AddSeconds(132));
 
         p.Feed(Change(again, "TURN value=1"), Now);
@@ -449,9 +454,17 @@ internal static class Program
             && UiLanguage.Display("AUTO IN 2 TURNS", true) == "АВТО ЧЕРЕЗ 2 БОЯ"
             && UiLanguage.Display("AUTO IN 1 TURN", true) == "АВТО ЧЕРЕЗ 1 БОЙ"
             && UiLanguage.Display("AUTO FROM TURN 6", true) == "АВТО С БОЯ 6");
-        foreach (var plain in new[] { true, false })
-            Check("the countdown keeps its size and place" + (plain ? " (plain)" : ""), Enumerable.Range(0, 170)
-                .Select(s => CompactForm.CaptionBox($"AUTO {s / 60}:{s % 60:00}", plain)).Distinct().Count() == 1);
+
+        var timer = Enumerable.Range(0, 170).Select(s => $"AUTO {s / 60}:{s % 60:00}").ToArray();
+        var turns = Enumerable.Range(1, 14).Select(fight => waiting(0, fight + 1)).ToArray();
+        foreach (CompactForm.Skin skin in Enum.GetValues(typeof(CompactForm.Skin)))
+            foreach (var size in new[] { new Size(375, 100), new Size(120, 40), new Size(200, 200) })
+            {
+                Func<string[], bool, bool> steady = (captions, ru) => captions
+                    .Select(c => CompactForm.CaptionScale(UiLanguage.Display(c, ru), skin, size)).Distinct().Count() == 1;
+                Check($"countdowns keep their font size: {skin}, {size.Width}x{size.Height}",
+                    steady(timer, false) && steady(timer, true) && steady(turns, false) && steady(turns, true));
+            }
 
         Check("Russian caption", UiLanguage.Display("AUTO 1:23", true) == "АВТО 1:23"
             && UiLanguage.Display("AUTO", true) == "АВТО" && UiLanguage.Display("AUTO 1:23", false) == "AUTO 1:23");
