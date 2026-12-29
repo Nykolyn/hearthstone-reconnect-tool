@@ -8,7 +8,8 @@
 
 A free, open-source **Hearthstone reconnect tool** that lets you **skip Battlegrounds combat
 animations**. Press one button, or **Ctrl+F12** in game, and Hearthstone reconnects to the match
-you're already in. It's a standalone app and doesn't need Hearthstone Deck Tracker.
+you're already in. It can also reconnect by itself in every solo fight. It's a standalone app and
+doesn't need Hearthstone Deck Tracker.
 
 **[⬇ Download HsReconnector.exe](https://github.com/Nykolyn/hearthstone-reconnect-tool/releases/latest/download/HsReconnector.exe)**
 (about 260 KB, nothing to install)
@@ -28,7 +29,8 @@ you're already in. It's a standalone app and doesn't need Hearthstone Deck Track
 
 You need Windows 10 (1903 or newer) or Windows 11.
 
-If you have v1.1.0, download the next version by hand once. v1.1.0 can't update itself.
+v1.0.0 and v1.1.0 can't update themselves, so download v1.2.0 by hand. After that the app updates
+itself.
 
 On the first start the app may ask you to restart Hearthstone, so that
 [match tracking](docs/usage.md#match-tracking) can work.
@@ -58,7 +60,7 @@ drag to move the button, and use the mouse wheel to change its opacity.
 
 ### Settings
 
-![The Hotkeys page in Settings](docs/images/settings-hotkeys.png)
+![The Battlegrounds page in Settings with auto reconnect on from turn 6](docs/images/settings-battlegrounds.png)
 
 The [usage guide](docs/usage.md) covers every control, shortcut and status message.
 

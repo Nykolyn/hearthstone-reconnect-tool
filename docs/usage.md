@@ -56,8 +56,8 @@ To turn it off, choose **Settings → Battlegrounds → Compact button outside a
 
 This is off by default and works in **solo Battlegrounds only**. Turn it on in
 **Settings → Battlegrounds** or from the right-click menu. **Start from turn** appears there once it
-is on and sets the turn of the first fight to skip, up to 15. The default is 6. With 0 it skips
-every fight, and so it does with 1.
+is on and sets the turn of the first fight to skip, up to 15. The default is 6. With 0 or 1
+it skips every fight.
 
 It reconnects once per fight: at least 2 seconds after the fight starts and once the server has
 finished computing it, or after 6 seconds at the latest. It never fires more than 15 seconds after
@@ -144,7 +144,8 @@ The previous version stays next to the app as `HsReconnector.exe.old` until the 
 power cut interrupts an update and `HsReconnector.exe` is missing, rename that file back.
 [SECURITY.md](../SECURITY.md#updates) says what the SHA-256 check does and doesn't protect against.
 
-v1.1.0 can't update itself, so download the next version by hand once.
+v1.0.0 and v1.1.0 can't update themselves, so download v1.2.0 by hand. After that the app updates
+itself.
 
 ## Tray and taskbar
 

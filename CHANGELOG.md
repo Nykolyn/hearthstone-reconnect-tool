@@ -6,12 +6,16 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-29
+
 ### Added
 - An app icon: a tavern mug whose handle is a return arrow, with a simplified version for the tray.
 - Auto reconnect in solo Battlegrounds, from turn 6 by default. Off by default. Frequent
   reconnects can crash the game.
+- The button shows when auto reconnect starts and the estimated time to the next fight.
 - Updates from GitHub releases, verified by the SHA-256 GitHub publishes. Automatic by default, or
-  by hand with **Check for updates**. v1.1.0 has no updater, so download this version by hand once.
+  by hand with **Check for updates**. v1.0.0 and v1.1.0 have no updater, so download this
+  version by hand once.
 - A **Battlegrounds** page in Settings.
 
 ### Changed
@@ -80,6 +84,7 @@ First public release.
   query and the read. The read is now retried.
 - Process handles are released after each status poll.
 
-[Unreleased]: https://github.com/Nykolyn/hearthstone-reconnect-tool/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Nykolyn/hearthstone-reconnect-tool/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Nykolyn/hearthstone-reconnect-tool/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Nykolyn/hearthstone-reconnect-tool/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Nykolyn/hearthstone-reconnect-tool/releases/tag/v1.0.0
