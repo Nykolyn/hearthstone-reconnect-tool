@@ -38,13 +38,14 @@ namespace HsReconnectorApp
 
         /// <summary>The version on disk: <see cref="Running"/>, or the one just swapped in.</summary>
         internal static Version Installed { get; private set; } = Running;
+        private static string _installedSha256;
 
         /// <summary>Null when anything is missing or suspicious.</summary>
         internal static Release Parse(string json)
         {
             object root;
             try { root = new JavaScriptSerializer().DeserializeObject(json); }
-            catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException) { return null; }
+            catch (Exception) { return null; }   // depends on where the text breaks: FormatException and others
 
             T Get<T>(object item, string key) where T : class =>
                 item is Dictionary<string, object> map && map.TryGetValue(key, out object value) ? value as T : null;
@@ -77,6 +78,7 @@ namespace HsReconnectorApp
                 lock (SwapLock)
                 {
                     Swap(ExePath, exe);
+                    _installedSha256 = release.Sha256;
                     Installed = release.Version;
                 }
             }
@@ -86,10 +88,7 @@ namespace HsReconnectorApp
         internal static async Task<byte[]> DownloadAsync(Release release)
         {
             byte[] exe = await GetAsync(release.Url, 20 << 20).ConfigureAwait(false);
-            using (var sha = SHA256.Create())
-                if (!BitConverter.ToString(sha.ComputeHash(exe)).Replace("-", "")
-                    .Equals(release.Sha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("The download does not match the published SHA-256.");
+            Verify(new MemoryStream(exe), release.Sha256);
             return exe;
         }
 
@@ -113,35 +112,79 @@ namespace HsReconnectorApp
                     file.Write(data, 0, data.Length);
                     file.Flush(true);   // on the disk before the working exe is moved away
                 }
-                File.Delete(old);
-                File.Move(exePath, old);
+                if (File.Exists(exePath))   // missing only if an earlier swap could not be undone
+                {
+                    DeleteOld(exePath);
+                    File.Move(exePath, old);
+                }
                 try { File.Move(fresh, exePath); }
                 catch
                 {
-                    File.Move(old, exePath);
+                    MoveBack(old, exePath);
                     throw;
                 }
             }
             catch
             {
-                TryDelete(fresh);
+                if (File.Exists(exePath)) TryDelete(fresh);
                 throw;
             }
         }
 
-        /// <summary>Starts the exe that is on disk now and exits this one.</summary>
+        // An antivirus may hold a file for a moment, and without this move there is no exe left.
+        internal static void MoveBack(string old, string exePath)
+        {
+            for (int tries = 10; ; tries--)
+            {
+                try { File.Move(old, exePath); return; }
+                catch (Exception ex) when (tries > 0 && File.Exists(old) &&
+                    (ex is IOException || ex is UnauthorizedAccessException)) { Thread.Sleep(200); }
+            }
+        }
+
+        /// <summary>Starts the installed exe and exits this one.</summary>
         internal static void Restart()
         {
-            Process.Start(new ProcessStartInfo(ExePath, "--after-update " + Process.GetCurrentProcess().Id)
-                { UseShellExecute = false });   // the new process inherits the administrator rights
+            // The new process inherits the administrator rights without a prompt, and any program may
+            // have replaced the file since the download. The open handle keeps it as it was checked.
+            using (OpenVerified(ExePath, _installedSha256))
+                Process.Start(new ProcessStartInfo(ExePath, "--after-update " + Process.GetCurrentProcess().Id)
+                    { UseShellExecute = false });
             Application.Exit();
+        }
+
+        internal static FileStream OpenVerified(string path, string sha256)
+        {
+            var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            try
+            {
+                Verify(file, sha256);
+                return file;
+            }
+            catch
+            {
+                file.Dispose();
+                throw;
+            }
+        }
+
+        private static void Verify(Stream data, string sha256)
+        {
+            using (var sha = SHA256.Create())
+                if (!BitConverter.ToString(sha.ComputeHash(data)).Replace("-", "")
+                    .Equals(sha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("The file does not match the published SHA-256.");
         }
 
         internal static void DeleteOld(string exePath) => TryDelete(exePath + ".old");
 
         private static void TryDelete(string path)
         {
-            try { File.Delete(path); }
+            try
+            {
+                File.SetAttributes(path, FileAttributes.Normal);   // a read-only exe leaves a read-only .old
+                File.Delete(path);
+            }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
         }
     }

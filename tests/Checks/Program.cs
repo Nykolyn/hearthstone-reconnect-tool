@@ -431,7 +431,7 @@ internal static class Program
         foreach (var tag in new[] { "v1.2", "1.2.0", "v1.2.0.0", "v1.2.0-beta", "v1.2.0\\n", "v1.2.99999999999" })
             Check("tag " + tag, refused(exe(good, link).Replace("\"v1.2.0\"", "\"" + tag + "\"")
                 .Replace("/v1.2.0/", "/" + tag + "/")));
-        foreach (var json in new[] { null, "", "null", "[]", "7", "<html></html>", "{", "{\"tag_name\":7,\"assets\":{}}",
+        foreach (var json in new[] { null, "", "null", "[]", "7", "<html></html>", "{", "{\"tag_name\":7,\"assets\":{}}", "{\"tag_name\":\"\\uZZZZ\"}",
                      "{\"tag_name\":\"v1.2.0\",\"assets\":[null,7,[]]}", new string('[', 5000) })
             Check("not a release: " + (json == null ? "(null)" : json.Substring(0, Math.Min(40, json.Length))), refused(json));
     }
@@ -477,6 +477,45 @@ internal static class Program
         File.WriteAllText(old, "1");
         using (new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.Read)) Updater.DeleteOld(exe);
         Check("DeleteOld is silent when the file is missing or locked", File.Exists(old));
+
+        File.SetAttributes(exe, FileAttributes.ReadOnly);
+        swap("8");
+        swap("9");
+        File.SetAttributes(old, FileAttributes.ReadOnly);
+        Updater.DeleteOld(exe);
+        Check("a read-only exe can be updated again and again", File.ReadAllText(exe) == "9" && !File.Exists(old));
+
+        File.WriteAllText(old, "9");
+        var locked = new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Task.Delay(400).ContinueWith(_ => locked.Dispose());
+        File.Delete(exe);
+        Updater.MoveBack(old, exe);
+        Check("moving back outlasts a short lock", File.ReadAllText(exe) == "9" && !File.Exists(old));
+
+        File.Move(exe, old);
+        swap("10");
+        Check("exe missing after a failed swap: the next one repairs it, .old is kept",
+            File.ReadAllText(exe) == "10" && File.ReadAllText(old) == "9");
+
+        File.Delete(exe);
+        File.Delete(old);
+        Directory.CreateDirectory(exe);
+        Check("nothing could be put in place: the new file is not deleted", fails("11") && File.ReadAllText(fresh) == "11");
+        Directory.Delete(exe);
+
+        File.WriteAllText(exe, "abc");
+        const string abc = "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD";
+        using (Updater.OpenVerified(exe, abc.ToLowerInvariant()))
+            Check("installed file: hash matches, cannot be replaced while open", fails("12") && File.ReadAllText(exe) == "abc");
+        File.WriteAllText(exe, "abd");
+        foreach (var hash in new[] { abc, null })
+        {
+            var refused = false;
+            try { Updater.OpenVerified(exe, hash).Dispose(); }
+            catch (InvalidDataException) { refused = true; }
+            File.WriteAllText(exe, "abd");   // throws if a handle was left open
+            Check(hash == null ? "nothing installed: refused" : "installed file changed since: refused", refused);
+        }
     }
 
     private static void Installing()
@@ -517,7 +556,7 @@ internal static class Program
         catch (AggregateException e) { error = e.InnerException; }
         finally { server.Stop(); }
         Check("hash mismatch throws and leaves the disk untouched", error is InvalidDataException && untouched()
-            && answer.IsCompleted);
+            && answer.Wait(5000));
     }
 
     // --- replay of a real session -------------------------------------------------

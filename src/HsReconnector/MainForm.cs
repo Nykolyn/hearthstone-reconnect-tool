@@ -244,7 +244,8 @@ namespace HsReconnectorApp
                 _tray.Visible = false;
                 BeginInvoke((Action)(() => SyncShell(this, EventArgs.Empty)));
             }
-            if (m.Msg == WM_HOTKEY && _editing) return;
+            // The update dialog reads no keys, so the reconnect hotkey keeps working under it.
+            if (m.Msg == WM_HOTKEY && _editing && !(_updating && (int)m.WParam == HOTKEY_ID)) return;
             if (m.Msg == WM_HOTKEY && _hotkeyRegistered && (int)m.WParam == HOTKEY_ID)
             {
                 DoReconnect();

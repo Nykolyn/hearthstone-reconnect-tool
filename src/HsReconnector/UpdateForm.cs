@@ -109,16 +109,18 @@ namespace HsReconnectorApp
 
     public partial class MainForm
     {
+        private bool _updating;   // the update dialog is open, but not from Settings
+
         private void OpenUpdates()
         {
             if (_editing || _switching) return;
-            _editing = true;
+            _editing = _updating = true;
             try
             {
                 using (var dialog = new UpdateForm(_guideFont ?? _settings.Font, _view.Russian, UpdateInstalled))
                     dialog.ShowDialog(ActiveView);
             }
-            finally { _editing = false; }
+            finally { _editing = _updating = false; }
         }
 
         private async void UpdateInBackground()
