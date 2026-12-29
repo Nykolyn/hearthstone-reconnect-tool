@@ -7,6 +7,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HsReconnector", "src\HsReconnector\HsReconnector.csproj", "{7117D0B6-69D4-47E7-B6AB-1DBC94D1D8ED}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Checks", "tests\Checks\Checks.csproj", "{44D125B0-4D4A-43A8-ACED-ABE82E3BFC9C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -29,11 +33,24 @@ Global
 		{7117D0B6-69D4-47E7-B6AB-1DBC94D1D8ED}.Release|x64.Build.0 = Release|Any CPU
 		{7117D0B6-69D4-47E7-B6AB-1DBC94D1D8ED}.Release|x86.ActiveCfg = Release|Any CPU
 		{7117D0B6-69D4-47E7-B6AB-1DBC94D1D8ED}.Release|x86.Build.0 = Release|Any CPU
+		{44D125B0-4D4A-43A8-ACED-ABE82E3BFC9C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{44D125B0-4D4A-43A8-ACED-ABE82E3BFC9C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{44D125B0-4D4A-43A8-ACED-ABE82E3BFC9C}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{44D125B0-4D4A-43A8-ACED-ABE82E3BFC9C}.Debug|x64.Build.0 = Debug|Any CPU
+		{44D125B0-4D4A-43A8-ACED-ABE82E3BFC9C}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{44D125B0-4D4A-43A8-ACED-ABE82E3BFC9C}.Debug|x86.Build.0 = Debug|Any CPU
+		{44D125B0-4D4A-43A8-ACED-ABE82E3BFC9C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{44D125B0-4D4A-43A8-ACED-ABE82E3BFC9C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{44D125B0-4D4A-43A8-ACED-ABE82E3BFC9C}.Release|x64.ActiveCfg = Release|Any CPU
+		{44D125B0-4D4A-43A8-ACED-ABE82E3BFC9C}.Release|x64.Build.0 = Release|Any CPU
+		{44D125B0-4D4A-43A8-ACED-ABE82E3BFC9C}.Release|x86.ActiveCfg = Release|Any CPU
+		{44D125B0-4D4A-43A8-ACED-ABE82E3BFC9C}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{7117D0B6-69D4-47E7-B6AB-1DBC94D1D8ED} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{44D125B0-4D4A-43A8-ACED-ABE82E3BFC9C} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

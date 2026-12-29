@@ -201,15 +201,11 @@ namespace ReconnectorCore
                 return new string[0];
 
             // Modern layout: Logs\Hearthstone_<timestamp>\{GameNetLogger,Hearthstone}.log
-            var newestSession = new DirectoryInfo(logsDir)
-                .GetDirectories("Hearthstone_*")
-                .OrderByDescending(d => d.LastWriteTimeUtc)
-                .FirstOrDefault();
-
+            var newestSession = NewestSession(logsDir);
             if (newestSession != null)
             {
                 return new[] { "GameNetLogger.log", "Hearthstone.log" }
-                    .Select(f => Path.Combine(newestSession.FullName, f))
+                    .Select(f => Path.Combine(newestSession, f))
                     .Where(File.Exists)
                     .ToArray();
             }
@@ -219,7 +215,23 @@ namespace ReconnectorCore
             return File.Exists(direct) ? new[] { direct } : new string[0];
         }
 
-        private static string FindHearthstoneDirectory()
+        /// <summary>The log folder of the newest game session, or null.</summary>
+        internal static string FindSessionDirectory()
+        {
+            var hsDir = FindHearthstoneDirectory();
+            if (string.IsNullOrEmpty(hsDir))
+                return null;
+            var logsDir = Path.Combine(hsDir, "Logs");
+            return Directory.Exists(logsDir) ? NewestSession(logsDir) : null;
+        }
+
+        private static string NewestSession(string logsDir) =>
+            new DirectoryInfo(logsDir)
+                .GetDirectories("Hearthstone_*")
+                .OrderByDescending(d => d.LastWriteTimeUtc)
+                .FirstOrDefault()?.FullName;
+
+        internal static string FindHearthstoneDirectory()
         {
             var hint = HearthstoneDirectoryHint;
             if (!string.IsNullOrEmpty(hint) && Directory.Exists(hint))

@@ -1,0 +1,350 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using ReconnectorCore;
+
+// Plain asserts: one line per check, exit code 1 on failure.
+// "--replay <session folder>" runs a real log session through the parser instead (read only).
+internal static class Program
+{
+    private static int _failed;
+
+    private static int Main(string[] args)
+    {
+        if (args.Length == 2 && args[0] == "--replay")
+            return Replay(args[1]);
+
+        var temp = Path.Combine(Path.GetTempPath(), "HsReconnectorChecks-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(temp);
+        try
+        {
+            foreach (var group in new Action[]
+                     { Parser, Reconnecting, () => Tail(temp), Ini, () => Config(temp) })
+            {
+                try { group(); }
+                catch (Exception e) { Check("no exception: " + e, false); }
+            }
+        }
+        finally { Directory.Delete(temp, true); }
+
+        Console.WriteLine(_failed == 0 ? "All checks passed." : _failed + " check(s) FAILED.");
+        return _failed == 0 ? 0 : 1;
+    }
+
+    private static void Check(string name, bool ok)
+    {
+        if (!ok) _failed++;
+        Console.WriteLine((ok ? "ok   " : "FAIL ") + name);
+    }
+
+    // --- log lines ----------------------------------------------------------------
+    private static readonly DateTime Now = new DateTime(2026, 12, 29, 20, 0, 0);
+
+    private static string Stamp(DateTime t) => t.ToString("HH:mm:ss.fffffff", CultureInfo.InvariantCulture);
+    private static string Power(DateTime t, string body) => "D " + Stamp(t) + " GameState.DebugPrintPower() - " + body;
+    private static string Change(DateTime t, string tag) => Power(t, "    TAG_CHANGE Entity=GameEntity tag=" + tag + " ");
+    private static string Create(DateTime t) => Power(t, "CREATE_GAME");
+    private static string GameType(DateTime t, string type) => "D " + Stamp(t) + " GameState.DebugPrintGame() - GameType=" + type;
+    private static string Left(DateTime t) => "I " + Stamp(t) + " Network.DisconnectFromGameServer() - Reason: EndGameScreen ";
+
+    private static MatchParser Parse(params string[] lines)
+    {
+        var p = new MatchParser();
+        foreach (var line in lines) p.Feed(line, Now);
+        return p;
+    }
+
+    /// <summary>A match whose combat for <paramref name="turn"/> started at <paramref name="at"/>.</summary>
+    private static MatchParser Fight(DateTime at, int turn, string type = "GT_BATTLEGROUNDS") => Parse(
+        Create(at.AddMinutes(-5)), GameType(at.AddMinutes(-5), type),
+        Change(at.AddSeconds(-30), "TURN value=" + (turn - 1)),
+        Change(at, "TURN value=" + turn),
+        Change(at, "1882 value=4"),
+        Change(at, "BACON_IN_COMBAT_PHASE value=1"));
+
+    private static void Parser()
+    {
+        var at = Now.AddSeconds(-10);
+        var p = Fight(at, 10);
+        var s = p.State;
+        Check("live fight", s.InMatch && !s.Duos && s.Fight == 5 && s.FightStarted == at && !s.FightDone);
+        Check("next fight estimate", s.NextFight == at.AddSeconds(132));
+
+        p.Feed(Change(at.AddSeconds(2), "TURN value=11").Replace("GameState.", "PowerTaskList."), Now);
+        p.Feed(Create(at.AddSeconds(2)).Replace("GameState.", "PowerTaskList."), Now);
+        Check("PowerTaskList copies change nothing", ReferenceEquals(p.State, s));
+
+        p.Feed(Change(at.AddSeconds(2), "TURN value=11"), Now);
+        Check("odd turn: fight done", p.State.FightDone && p.State.Fight == 5);
+
+        var again = at.AddSeconds(5);
+        foreach (var line in new[]
+                 {
+                     Create(again), GameType(again, "GT_BATTLEGROUNDS"),
+                     Power(again, "    GameEntity EntityID=22"),
+                     Power(again, "        tag=CARDTYPE value=GAME"),
+                     Power(again, "        tag=TURN value=17"),
+                     Power(again, "        tag=BACON_IN_COMBAT_PHASE value=1"),
+                     Power(again, "    Player EntityID=2 PlayerID=1"),
+                     Power(again, "        tag=TURN value=5"),
+                 })
+            p.Feed(line, Now);
+        s = p.State;
+        Check("reconnect snapshot: no fight start", s.InMatch && s.Fight == 8 && s.FightStarted == DateTime.MinValue && !s.FightDone);
+        Check("reconnect snapshot keeps the estimate", s.NextFight == at.AddSeconds(132));
+
+        p.Feed(Change(again, "TURN value=1"), Now);
+        Check("turn 1 clears fight and estimate", p.State.Fight == 0 && p.State.NextFight == DateTime.MinValue);
+
+        p = Fight(at, 10);
+        p.Feed(Power(at.AddSeconds(3), "TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE "), Now);
+        Check("COMPLETE: done, still in match", p.State.FightDone && p.State.InMatch);
+        p.Feed(Left(at.AddSeconds(8)), Now);
+        s = p.State;
+        Check("disconnect leaves the match", !s.InMatch && s.Fight == 0 && s.NextFight == DateTime.MinValue);
+        p.Feed(Create(at.AddSeconds(9)), Now);
+        p.Feed(GameType(at.AddSeconds(9), "GT_BATTLEGROUNDS"), Now);
+        Check("next match starts clean", p.State.InMatch && p.State.Fight == 0 && p.State.NextFight == DateTime.MinValue);
+
+        p = Fight(at, 10);
+        p.Feed(Left(at.AddMinutes(-20)), Now);
+        Check("older disconnect read later: still in match", p.State.InMatch && p.State.Fight == 5);
+
+        p = Parse(Left(at), Create(at.AddMinutes(-9)), GameType(at.AddMinutes(-9), "GT_BATTLEGROUNDS"));
+        Check("newer disconnect read first: not in match", !p.State.InMatch);
+
+        Check("GT_RANKED is not a match", !Fight(at, 10, "GT_RANKED").State.InMatch);
+        s = Fight(at, 10, "GT_BATTLEGROUNDS_DUO").State;
+        Check("Duos", s.InMatch && s.Duos);
+
+        var late = new MatchParser();
+        var readAt = new DateTime(2026, 12, 29, 0, 0, 3);
+        var before = new DateTime(2026, 12, 28, 23, 59, 58);
+        foreach (var line in new[] { Create(before), GameType(before, "GT_BATTLEGROUNDS"),
+                     Change(before, "TURN value=2"), Change(before, "BACON_IN_COMBAT_PHASE value=1") })
+            late.Feed(line, readAt);
+        Check("23:59:58 read after midnight is yesterday", late.State.FightStarted == before);
+
+        var junk = new MatchParser();
+        foreach (var line in new[] { "", "D ", "D xx:yy GameState.DebugPrintPower() - CREATE_GAME",
+                     "D 99:99:99.9999999 GameState.DebugPrintPower() - CREATE_GAME",
+                     Change(at, "TURN value="), Change(at, "TURN value=99999999999"),
+                     Change(at, "TURN value=2000000000"), Change(at, "BACON_IN_COMBAT_PHASE value=1") })
+            junk.Feed(line, Now);
+        Check("garbage lines are ignored", !junk.State.InMatch);
+    }
+
+    private static void Reconnecting()
+    {
+        var at = Now.AddMinutes(-1);
+        var p = Fight(at, 10);
+        Func<double, int, bool> should = (age, from) => MatchTracker.ShouldReconnect(p.State, from, at.AddSeconds(age));
+        Check("not done: 2.0 s waits", !should(2.0, 5));
+        Check("not done: 5.9 s waits", !should(5.9, 5));
+        Check("not done: 6.0 s fires", should(6.0, 5));
+        Check("15.0 s fires", should(15.0, 5));
+        Check("15.1 s is too late", !should(15.1, 5));
+        Check("fight 5 with from 6 waits", !should(6.0, 6));
+        p.Feed(Change(at.AddSeconds(1), "TURN value=11"), Now);
+        Check("done: 1.9 s waits", !should(1.9, 5));
+        Check("done: 2.0 s fires", should(2.0, 5));
+
+        p = Fight(at, 8);
+        Check("fight 4 with from 5 waits", !should(6.0, 5));
+        p = Fight(at, 10, "GT_BATTLEGROUNDS_DUO");
+        Check("Duos never fires", !should(6.0, 1));
+        p = Fight(at, 10);
+        p.Feed(Left(at.AddSeconds(1)), Now);
+        Check("not in match never fires", !should(6.0, 1));
+        p = Fight(at, 10);
+        p.Feed(Create(at.AddSeconds(3)), Now);
+        p.Feed(GameType(at.AddSeconds(3), "GT_BATTLEGROUNDS"), Now);
+        Check("after a reconnect there is no live fight", !should(6.0, 1));
+    }
+
+    private static void Tail(string temp)
+    {
+        var path = Path.Combine(temp, "tail.log");
+        var got = new List<string>();
+        var tail = new LogTail(path);
+        tail.Read(got.Add);
+        Check("missing file is silent", got.Count == 0);
+
+        File.WriteAllText(path, "one\r\nhal");
+        tail.Read(got.Add);
+        Check("half line waits", got.SequenceEqual(new[] { "one" }));
+        File.AppendAllText(path, "f\r\n");
+        tail.Read(got.Add);
+        tail.Read(got.Add);
+        Check("half line delivered once", got.SequenceEqual(new[] { "one", "half" }));
+
+        got.Clear();
+        File.AppendAllText(path, "two\nтри\n");
+        using (new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
+            tail.Read(got.Add);
+        Check("appended lines only, while being written", got.SequenceEqual(new[] { "two", "три" }));
+
+        got.Clear();
+        File.WriteAllText(path, "new\n");
+        tail.Read(got.Add);
+        Check("shrunken file restarts", got.SequenceEqual(new[] { "new" }));
+
+        var many = Enumerable.Range(0, 100000).Select(i => "line " + i + " " + new string('x', 40)).ToArray();
+        File.WriteAllText(path, string.Join("\n", many) + "\n");
+        got.Clear();
+        new LogTail(path).Read(got.Add);
+        Check("file larger than one chunk", got.SequenceEqual(many));
+
+        File.WriteAllText(path, new string('x', 3 * 1024 * 1024) + "\nafter\n");
+        got.Clear();
+        new LogTail(path).Read(got.Add);
+        Check("an endless line does not stall the reader", got.LastOrDefault() == "after");
+    }
+
+    private static void Ini()
+    {
+        Func<string, string> set = t => GameLogConfig.SetIni(t, "Power", "Verbose", "True");
+        Check("empty text", set("") == "[Power]\r\nVerbose=True\r\n");
+        Check("missing section", set("[Zone]\r\nVerbose=False\r\n") == "[Zone]\r\nVerbose=False\r\n[Power]\r\nVerbose=True\r\n");
+        Check("missing section, no final newline", set("[Zone]\nA=1") == "[Zone]\nA=1\n[Power]\nVerbose=True\n");
+        Check("missing key", set("[Power]\nA=1\n\n[Zone]\nVerbose=False\n") == "[Power]\nA=1\nVerbose=True\n\n[Zone]\nVerbose=False\n");
+        Check("missing key, no final newline", set("[Power]\r\nA=1") == "[Power]\r\nA=1\r\nVerbose=True\r\n");
+        Check("different value, CRLF kept", set("[Zone]\r\nVerbose=False\r\n[Power]\r\nVerbose=False\r\nA=1\r\n")
+                                            == "[Zone]\r\nVerbose=False\r\n[Power]\r\nVerbose=True\r\nA=1\r\n");
+        Check("equal value in another case", set("[power]\nverbose = TRUE\n") == "[power]\nverbose = TRUE\n");
+    }
+
+    private static void Config(string temp)
+    {
+        var log = Path.Combine(temp, "Blizzard", "Hearthstone", "log.config");
+        var game = Path.Combine(temp, "Game");
+        var client = Path.Combine(game, "client.config");
+
+        Check("no Hearthstone folder: not created", !GameLogConfig.Ensure(log, client) && !Directory.Exists(game));
+        Directory.CreateDirectory(game);
+        Check("Ensure creates both", GameLogConfig.Ensure(log, client)
+            && File.ReadAllText(log).Contains("[Power]\r\nLogLevel=1\r\nFilePrinting=True\r\nConsolePrinting=False\r\nScreenPrinting=False\r\nVerbose=True")
+            && File.ReadAllText(client) == "[Log]\r\nFileSizeLimit.Int=-1\r\n");
+
+        var old = DateTime.UtcNow.AddHours(-2);
+        File.SetLastWriteTimeUtc(log, old);
+        File.SetLastWriteTimeUtc(client, old);
+        Check("second call does not rewrite", GameLogConfig.Ensure(log, client)
+            && File.GetLastWriteTimeUtc(log) == old && File.GetLastWriteTimeUtc(client) == old);
+
+        Check("Ready when written before the game started", GameLogConfig.Ready(log, client, DateTime.Now.AddHours(-1)));
+        Check("not Ready when written after", !GameLogConfig.Ready(log, client, DateTime.Now.AddHours(-3)));
+
+        File.WriteAllText(client, "[Log]\r\nFileSizeLimit.Int=10000\r\n");
+        File.SetLastWriteTimeUtc(client, old);
+        Check("not Ready with a wrong value", !GameLogConfig.Ready(log, client, DateTime.Now));
+
+        // A BOM and bytes that are not UTF-8 must survive the rewrite.
+        File.WriteAllBytes(log, new byte[] { 0xEF, 0xBB, 0xBF }.Concat(System.Text.Encoding.ASCII.GetBytes("[Power]\n;"))
+            .Concat(new byte[] { 0xE9, (byte)'\n' }).ToArray());
+        GameLogConfig.Ensure(log, client);
+        var bytes = File.ReadAllBytes(log);
+        Check("other bytes untouched", bytes.Take(3).SequenceEqual(new byte[] { 0xEF, 0xBB, 0xBF })
+            && bytes.Contains((byte)0xE9) && System.Text.Encoding.ASCII.GetString(bytes).Split('[').Length == 2);
+
+        File.WriteAllText(client, "");
+        File.SetAttributes(client, FileAttributes.ReadOnly);
+        Check("I/O failure returns false", !GameLogConfig.Ensure(log, client));
+        File.SetAttributes(client, FileAttributes.Normal);
+        File.SetAttributes(log, FileAttributes.Normal);
+    }
+
+    // --- replay of a real session -------------------------------------------------
+    private static int Replay(string folder)
+    {
+        var power = Path.Combine(folder, "Power.log");
+        if (!File.Exists(power)) power = Path.Combine(folder, "Power_old.log");
+        var net = Path.Combine(folder, "GameNetLogger.log");
+        var start = DateTime.ParseExact(Path.GetFileName(folder.TrimEnd('\\', '/')).Substring("Hearthstone_".Length),
+            "yyyy_MM_dd_HH_mm_ss", CultureInfo.InvariantCulture);
+
+        var parser = new MatchParser();
+        var fired = new Dictionary<DateTime, double>();   // fight start -> age when it first fired
+        var fights = new List<MatchState>();
+        var done = new Dictionary<DateTime, double>();
+        var now = start;
+        var combats = 0;
+        using (var a = Timed(power, start).GetEnumerator())
+        using (var b = Timed(net, start).GetEnumerator())
+        {
+            bool hasA = a.MoveNext(), hasB = b.MoveNext();
+            while (hasA || hasB)
+            {
+                var takeA = hasA && (!hasB || a.Current.Key <= b.Current.Key);
+                var next = takeA ? a.Current : b.Current;
+
+                // The app polls every 250 ms; idle gaps longer than the 15 s window are skipped.
+                if (next.Key - now > TimeSpan.FromSeconds(20)) Tick(parser.State, now, now.AddSeconds(20), fired);
+                else Tick(parser.State, now, next.Key, fired);
+                now = next.Key;
+
+                if (next.Value.Contains("GameState.") && next.Value.Contains("tag=BACON_IN_COMBAT_PHASE value=1")
+                    && next.Value.Contains("TAG_CHANGE")) combats++;
+                parser.Feed(next.Value, now);
+                var s = parser.State;
+                if (s.InMatch && s.FightStarted != DateTime.MinValue)
+                {
+                    if (!fights.Any(f => f.FightStarted == s.FightStarted)) fights.Add(s);
+                    if (s.FightDone && !done.ContainsKey(s.FightStarted))
+                        done[s.FightStarted] = (now - s.FightStarted).TotalSeconds;
+                }
+
+                if (takeA) hasA = a.MoveNext(); else hasB = b.MoveNext();
+            }
+        }
+
+        foreach (var f in fights)
+        {
+            double age, finished;
+            Console.WriteLine("{0:HH:mm:ss} fight {1,2}{2}  done {3}  reconnect {4}", f.FightStarted, f.Fight,
+                f.Duos ? " duos" : "",
+                done.TryGetValue(f.FightStarted, out finished) ? finished.ToString("0.0") : "never",
+                fired.TryGetValue(f.FightStarted, out age) ? age.ToString("0.00") : "never");
+        }
+
+        var watch = Stopwatch.StartNew();
+        var whole = new MatchParser();
+        var lines = 0;
+        new LogTail(power).Read(line => { lines++; whole.Feed(line, DateTime.Now); });
+        watch.Stop();
+        Console.WriteLine("combat lines {0}, fights {1}, fired {2}; {3:0.0} MB, {4} lines read in {5} ms",
+            combats, fights.Count, fired.Count, new FileInfo(power).Length / 1048576.0, lines, watch.ElapsedMilliseconds);
+        return 0;
+    }
+
+    private static void Tick(MatchState s, DateTime from, DateTime to, Dictionary<DateTime, double> fired)
+    {
+        for (var t = from; t < to; t = t.AddMilliseconds(250))
+            if (!fired.ContainsKey(s.FightStarted) && MatchTracker.ShouldReconnect(s, 1, t))
+                fired[s.FightStarted] = (t - s.FightStarted).TotalSeconds;
+    }
+
+    private static IEnumerable<KeyValuePair<DateTime, string>> Timed(string path, DateTime start)
+    {
+        var last = start;
+        using (var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read,
+                   FileShare.ReadWrite | FileShare.Delete)))
+        {
+            string line;
+            while ((line = reader.ReadLine()) != null)
+            {
+                TimeSpan time;
+                if (line.Length < 19 || !TimeSpan.TryParseExact(line.Substring(2, 16), @"hh\:mm\:ss\.fffffff",
+                        CultureInfo.InvariantCulture, out time))
+                    continue;
+                var at = last.Date + time;
+                if (at < last.AddHours(-12)) at = at.AddDays(1);
+                last = at;
+                yield return new KeyValuePair<DateTime, string>(at, line);
+            }
+        }
+    }
+}

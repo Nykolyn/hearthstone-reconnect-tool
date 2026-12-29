@@ -3,7 +3,7 @@
     Builds HS Reconnector (HsReconnector.exe), the standalone Hearthstone reconnect tool.
 
 .DESCRIPTION
-    Compiles the app, checks the binary, and copies it to .\artifacts. With -Package it also
+    Compiles the app, runs the checks, checks the binary, and copies it to .\artifacts. With -Package it also
     creates the release zip and SHA256SUMS.txt.
 
 .PARAMETER Package
@@ -29,6 +29,9 @@ $artifacts = Join-Path $root 'artifacts'
 # --- Build -------------------------------------------------------------------
 dotnet build $project -c $Configuration --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+
+dotnet run --project (Join-Path $root 'tests\Checks') -c $Configuration
+if ($LASTEXITCODE -ne 0) { throw 'Checks failed.' }
 
 $exe = Join-Path $root "src\HsReconnector\bin\$Configuration\HsReconnector.exe"
 $version = [Reflection.AssemblyName]::GetAssemblyName($exe).Version.ToString(3)

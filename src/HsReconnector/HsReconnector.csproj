@@ -27,6 +27,12 @@
     <Compile Include="..\Shared\ReconnectCore.cs" Link="Shared\ReconnectCore.cs" />
     <Compile Include="..\Shared\GameServerLocator.cs" Link="Shared\GameServerLocator.cs" />
     <Compile Include="..\Shared\ReverseDnsPrimer.cs" Link="Shared\ReverseDnsPrimer.cs" />
+    <Compile Include="..\Shared\MatchTracker.cs" Link="Shared\MatchTracker.cs" />
+    <Compile Include="..\Shared\GameLogConfig.cs" Link="Shared\GameLogConfig.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Checks" />
   </ItemGroup>
 
   <ItemGroup>
