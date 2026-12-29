@@ -375,6 +375,7 @@ namespace HsReconnectorApp
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
             Text = "HS Reconnector";
+            Icon = MainForm.AppIcon(SystemInformation.IconSize);
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;

@@ -11,7 +11,7 @@ animations**. Press one button, or **Ctrl+F12** in game, and Hearthstone reconne
 you're already in. It's a standalone app and doesn't need Hearthstone Deck Tracker.
 
 **[⬇ Download HsReconnector.exe](https://github.com/Nykolyn/hearthstone-reconnect-tool/releases/latest/download/HsReconnector.exe)**
-(about 120 KB, nothing to install)
+(about 230 KB, nothing to install)
 
 ![HS Reconnector main window with the RECONNECT button, the status line, Settings and Instructions](docs/images/hs-reconnector.png)
 

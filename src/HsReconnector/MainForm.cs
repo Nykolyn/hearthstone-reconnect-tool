@@ -18,6 +18,15 @@ namespace HsReconnectorApp
         private const uint MSGFLT_ALLOW = 1;
 
         private NotifyIcon _tray;
+
+        // app.ico holds a simplified drawing for 16-24 px, so ask for the exact size instead of
+        // letting Windows shrink the large one.
+        internal static Icon AppIcon(Size size)
+        {
+            using (var stream = typeof(MainForm).Assembly.GetManifestResourceStream("app.ico"))
+                return new Icon(stream, size);
+        }
+
         private Form _hiddenView;
         private ContextMenuStrip _hiddenMenu;
         private Form ActiveView => _hiddenView ?? (_compact != null && _compact.Visible ? (Form)_compact : this);
@@ -55,7 +64,7 @@ namespace HsReconnectorApp
 
         private void InitializeTray()
         {
-            _tray = new NotifyIcon { Text = Text, Icon = Icon ?? SystemIcons.Application };
+            _tray = new NotifyIcon { Text = Text, Icon = AppIcon(SystemInformation.SmallIconSize) };
             _hiddenMenu = new ContextMenuStrip();
             DarkUi.Style(_hiddenMenu);
             _hiddenMenu.Items.Add(new ToolStripMenuItem { Name = "restore" });
@@ -110,6 +119,7 @@ namespace HsReconnectorApp
 
         public MainForm()
         {
+            Icon = AppIcon(SystemInformation.IconSize);
             if (!FirstInstance()) return;
             ShowInTaskbar = true;
             SuspendLayout();

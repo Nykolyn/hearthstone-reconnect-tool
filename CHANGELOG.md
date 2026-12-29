@@ -6,6 +6,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- An app icon: a tavern mug whose handle is a return arrow, with a simplified version for the tray.
+
 ## [1.1.0] - 2026-12-26
 
 New interface by [GlebTerehov](https://github.com/GlebTerehov) in
