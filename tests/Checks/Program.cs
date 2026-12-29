@@ -4,6 +4,10 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading.Tasks;
 using HsReconnectorApp;
 using ReconnectorCore;
 
@@ -23,7 +27,8 @@ internal static class Program
         try
         {
             foreach (var group in new Action[]
-                     { Parser, Reconnecting, () => Tail(temp), () => Session(temp), Ini, () => Config(temp), Options, Overlay })
+                     { Parser, Reconnecting, () => Tail(temp), () => Session(temp), Ini, () => Config(temp), Options, Overlay,
+                         Releases, () => Swapping(temp), Installing })
             {
                 try { group(); }
                 catch (Exception e) { Check("no exception: " + e, false); }
@@ -391,6 +396,128 @@ internal static class Program
             && UiLanguage.Display("AUTO", true) == "АВТО" && UiLanguage.Display("AUTO 1:23", false) == "AUTO 1:23");
         Check("Russian status", UiLanguage.Display("Restart Hearthstone to enable match tracking", true)
             == "Перезапустите Hearthstone для слежения за матчем");
+    }
+
+    // --- updater --------------------------------------------------------------------
+    private static void Releases()
+    {
+        const string page = "https://github.com/Nykolyn/hearthstone-reconnect-tool/releases/download/";
+        var hash = string.Concat(Enumerable.Repeat("0123456789abcdeF", 4));
+        Func<string, string, string, string> asset = (name, digest, url) =>
+            "{\"name\":\"" + name + "\",\"digest\":" + digest + ",\"browser_download_url\":\"" + url + "\"}";
+        Func<string, string, string> release = (tag, assets) =>
+            "{\"tag_name\":\"" + tag + "\",\"draft\":false,\"assets\":[" + assets + "]}";
+        var zip = asset("HsReconnector-v1.2.0.zip", "\"sha256:" + new string('0', 64) + "\"", page + "v1.2.0/HsReconnector-v1.2.0.zip");
+        Func<string, string, string> exe = (digest, url) => release("v1.2.0", zip + "," + asset("HsReconnector.exe", digest, url));
+        var good = "\"sha256:" + hash + "\"";
+        var link = page + "v1.2.0/HsReconnector.exe";
+
+        var r = Updater.Parse(exe(good, link));
+        Check("release: version, link and hash of the exe", r != null && r.Version == new Version(1, 2, 0)
+            && r.Url == link && r.Sha256.Equals(hash, StringComparison.OrdinalIgnoreCase));
+
+        Func<string, bool> refused = json => Updater.Parse(json) == null;
+        Check("wrong host", refused(exe(good, link.Replace("github.com", "github.com.example.org"))));
+        Check("wrong repository", refused(exe(good, link.Replace("Nykolyn", "Someone"))));
+        Check("http", refused(exe(good, link.Replace("https:", "http:"))));
+        Check("a link that climbs out of the repository", refused(exe(good, page + "../../../../Someone/x/HsReconnector.exe")));
+        Check("missing digest", refused(exe("null", link))
+            && refused(release("v1.2.0", "{\"name\":\"HsReconnector.exe\",\"browser_download_url\":\"" + link + "\"}")));
+        Check("short digest", refused(exe("\"sha256:" + hash.Substring(1) + "\"", link)));
+        Check("long digest, line break, other algorithm", refused(exe("\"sha256:" + hash + "0\"", link))
+            && refused(exe("\"sha256:" + hash + "\\n\"", link)) && refused(exe("\"sha512:" + hash + "\"", link)));
+        Check("missing asset", refused(release("v1.2.0", zip)) && refused(release("v1.2.0", ""))
+            && refused("{\"tag_name\":\"v1.2.0\"}"));
+        foreach (var tag in new[] { "v1.2", "1.2.0", "v1.2.0.0", "v1.2.0-beta", "v1.2.0\\n", "v1.2.99999999999" })
+            Check("tag " + tag, refused(exe(good, link).Replace("\"v1.2.0\"", "\"" + tag + "\"")
+                .Replace("/v1.2.0/", "/" + tag + "/")));
+        foreach (var json in new[] { null, "", "null", "[]", "7", "<html></html>", "{", "{\"tag_name\":7,\"assets\":{}}",
+                     "{\"tag_name\":\"v1.2.0\",\"assets\":[null,7,[]]}", new string('[', 5000) })
+            Check("not a release: " + (json == null ? "(null)" : json.Substring(0, Math.Min(40, json.Length))), refused(json));
+    }
+
+    private static void Swapping(string temp)
+    {
+        var folder = Path.Combine(temp, "Мои программы (1)");
+        Directory.CreateDirectory(folder);
+        var exe = Path.Combine(folder, "HS Реконнектор.exe");
+        string old = exe + ".old", fresh = exe + ".new";
+        Action<string> swap = text => Updater.Swap(exe, Encoding.UTF8.GetBytes(text));
+        Func<string, bool> fails = text =>
+        {
+            try { swap(text); return false; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return true; }
+        };
+
+        File.WriteAllText(exe, "1");
+        swap("2");
+        Check("swap: new content, the old file is kept", File.ReadAllText(exe) == "2" && File.ReadAllText(old) == "1"
+            && !File.Exists(fresh));
+        swap("3");
+        Check("a second swap replaces .old", File.ReadAllText(exe) == "3" && File.ReadAllText(old) == "2");
+
+        bool failed;
+        using (new FileStream(exe, FileMode.Open, FileAccess.Read, FileShare.Read)) failed = fails("4");
+        Check("exe locked: unchanged, no .new", failed && File.ReadAllText(exe) == "3" && !File.Exists(fresh));
+
+        // Writable, but cannot be moved: the swap breaks after the exe has been moved away.
+        using (new FileStream(fresh, FileMode.OpenOrCreate, FileAccess.Read, FileShare.ReadWrite)) failed = fails("5");
+        Check("last move fails: the exe is moved back", failed && File.ReadAllText(exe) == "3" && !File.Exists(old));
+
+        File.Delete(fresh);
+        Directory.CreateDirectory(fresh);
+        Check(".new cannot be written: unchanged", fails("6") && File.ReadAllText(exe) == "3");
+        Directory.Delete(fresh);
+
+        swap("7");
+        Updater.DeleteOld(exe);
+        Check("DeleteOld removes .old only", !File.Exists(old) && File.ReadAllText(exe) == "7");
+        Updater.DeleteOld(exe);
+        Updater.DeleteOld(Path.Combine(folder, "no folder", "a.exe"));
+        File.WriteAllText(old, "1");
+        using (new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.Read)) Updater.DeleteOld(exe);
+        Check("DeleteOld is silent when the file is missing or locked", File.Exists(old));
+    }
+
+    private static void Installing()
+    {
+        // Next to these checks lies a copy of the app: InstallAsync must leave it alone in all of them.
+        var exe = typeof(Updater).Assembly.Location;
+        var before = File.ReadAllBytes(exe);
+        Func<bool> untouched = () => File.ReadAllBytes(exe).SequenceEqual(before) && !File.Exists(exe + ".new")
+            && !File.Exists(exe + ".old") && Updater.Installed == Updater.Running;
+        Check("three-part version", Updater.Running.ToString() == typeof(Updater).Assembly.GetName().Version.ToString(3));
+
+        var closed = new Release { Url = "http://127.0.0.1:1/", Sha256 = new string('0', 64) };
+        foreach (var version in new[] { Updater.Running, new Version(0, 9, 9) })
+        {
+            closed.Version = version;
+            Check("version " + version + " over " + Updater.Running + ": no download, no downgrade",
+                Updater.InstallAsync(closed).Wait(5000) && untouched());
+        }
+
+        var server = new TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        var answer = Task.Run(() =>
+        {
+            using (var client = server.AcceptTcpClient())
+            using (var stream = client.GetStream())
+            {
+                stream.Read(new byte[4096], 0, 4096);
+                var bytes = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\nbad");
+                stream.Write(bytes, 0, bytes.Length);
+            }
+        });
+        Exception error = null;
+        try
+        {
+            Updater.InstallAsync(new Release { Version = new Version(999, 0, 0), Sha256 = new string('0', 64),
+                Url = "http://127.0.0.1:" + ((IPEndPoint)server.LocalEndpoint).Port + "/" }).Wait(20000);
+        }
+        catch (AggregateException e) { error = e.InnerException; }
+        finally { server.Stop(); }
+        Check("hash mismatch throws and leaves the disk untouched", error is InvalidDataException && untouched()
+            && answer.IsCompleted);
     }
 
     // --- replay of a real session -------------------------------------------------

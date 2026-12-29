@@ -101,7 +101,8 @@ namespace HsReconnectorApp
             return button;
         }
 
-        private static readonly string VersionText = "  v" + typeof(MainForm).Assembly.GetName().Version.ToString(3);
+        private static string VersionText => "  v" + Updater.Running +
+            (Updater.Installed > Updater.Running ? " → v" + Updater.Installed : "");
 
         protected override void OnPaint(PaintEventArgs e)
         {

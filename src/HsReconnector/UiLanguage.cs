@@ -19,6 +19,8 @@ namespace HsReconnectorApp
             }
         }
 
+        internal static string Updates(bool ru) => ru ? "Проверить обновления" : "Check for updates";
+
         internal static void TranslateMenu(ContextMenuStrip menu, bool minimal, bool ru)
         {
             var items = menu.Items;
@@ -29,6 +31,7 @@ namespace HsReconnectorApp
             items["reset"].Text = ru ? "Сбросить оформление" : "Reset appearance";
             items["settings"].Text = ru ? "Настройки" : "Settings";
             items["help"].Text = ru ? "Инструкция" : "Instructions";
+            items["updates"].Text = Updates(ru);
             items["hideToTray"].Text = ru ? "Свернуть в трей" : "Minimize to tray";
             items["exit"].Text = ru ? "Выход" : "Exit";
             var lang = (ToolStripMenuItem)items["language"];

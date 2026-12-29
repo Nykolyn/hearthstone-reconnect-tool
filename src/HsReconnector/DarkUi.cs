@@ -66,6 +66,7 @@ namespace HsReconnectorApp
             menu.Items.Add(new ToolStripMenuItem("Reset appearance") { Name = "reset" });
             menu.Items.Add(new ToolStripMenuItem("Settings") { Name = "settings" });
             menu.Items.Add(new ToolStripMenuItem("Instructions") { Name = "help" });
+            menu.Items.Add(new ToolStripMenuItem("Check for updates") { Name = "updates" });
             menu.Items.Add(new ToolStripMenuItem("Minimize to tray") { Name = "hideToTray" });
             menu.Items.Add(new ToolStripMenuItem("Exit") { Name = "exit" });
             UiLanguage.TranslateMenu(menu, minimal, ru);

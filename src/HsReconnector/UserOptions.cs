@@ -181,13 +181,13 @@ namespace HsReconnectorApp
             try
             {
                 using (var dialog = new SettingsForm(_guideFont ?? _settings.Font, old, _view.Russian,
-                    Apply, ReleaseBindings))
+                    Apply, ReleaseBindings, UpdateInstalled))
                     dialog.ShowDialog(ActiveView);
             }
             finally
             {
                 _editing = false;
-                if (!IsDisposed && !Disposing)
+                if (_tray != null)   // null once the app is closing, e.g. to restart after an update
                 {
                     RegisterShortcuts();
                     ApplyLanguage();

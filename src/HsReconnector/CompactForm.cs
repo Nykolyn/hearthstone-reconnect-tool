@@ -177,6 +177,7 @@ namespace HsReconnectorApp
             menu.Items["reset"].Click += (s,e) => ResetAppearance();
             menu.Items["settings"].Click += (s,e) => OpenSettings();
             menu.Items["help"].Click += (s,e) => ShowInstructions();
+            menu.Items["updates"].Click += (s,e) => OpenUpdates();
             menu.Items["hideToTray"].Click += (s,e) => HideToTray();
             menu.Items["exit"].Click += (s,e) => Close();
             return menu;

@@ -39,6 +39,7 @@ namespace HsReconnectorApp
             if (view == this) RememberExpanded();
             else _compact.Remember();
             _hiddenMenu.Items["restore"].Text = L("Restore", "Восстановить");
+            _hiddenMenu.Items["updates"].Text = UiLanguage.Updates(_view.Russian);
             _hiddenMenu.Items["exit"].Text = L("Exit", "Выход");
             // Hide preserves the main HWND and both global hotkey registrations.
             _hiddenView = view;
@@ -71,8 +72,11 @@ namespace HsReconnectorApp
             _hiddenMenu = new ContextMenuStrip();
             DarkUi.Style(_hiddenMenu);
             _hiddenMenu.Items.Add(new ToolStripMenuItem { Name = "restore" });
+            _hiddenMenu.Items.Add(new ToolStripMenuItem { Name = "updates" });
             _hiddenMenu.Items.Add(new ToolStripMenuItem { Name = "exit" });
+            _hiddenMenu.Opening += (s,e) => { if (_editing) e.Cancel = true; };
             _hiddenMenu.Items["restore"].Click += (s,e) => RestoreFromTray();
+            _hiddenMenu.Items["updates"].Click += (s,e) => OpenUpdates();
             _hiddenMenu.Items["exit"].Click += (s,e) => Close();
             _tray.MouseClick += (s,e) =>
             {
@@ -191,6 +195,7 @@ namespace HsReconnectorApp
                 _statusPollTimer.Start();
                 UpdateHsStatus();
                 _matchTimer.Start();
+                if (_view.Options.AutoUpdate) UpdateInBackground();
             }
             else
             {

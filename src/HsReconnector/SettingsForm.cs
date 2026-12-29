@@ -9,7 +9,7 @@ namespace HsReconnectorApp
         private readonly UserOptions _draft;
         private readonly Button[] _values;
         private readonly Label[] _names;
-        private readonly Button _general, _battle, _keys, _save, _cancel, _defaults;
+        private readonly Button _general, _battle, _keys, _save, _cancel, _defaults, _updates;
         private readonly Panel _list, _choices;
         private readonly Button[] _pairs = new Button[8];
         private readonly Label[] _titles = new Label[4];
@@ -25,7 +25,7 @@ namespace HsReconnectorApp
             "Поверх всех окон", "Смена языка", "Следующая тема", "Сбросить оформление" };
 
         internal SettingsForm(Font font, UserOptions current, bool ru,
-            Func<UserOptions,bool,string> apply, Action release)
+            Func<UserOptions,bool,string> apply, Action release, Action updated)
         {
             _draft = UserOptions.Decode(current.Encode());
             _release = release;
@@ -82,6 +82,10 @@ namespace HsReconnectorApp
                 defaults.Bindings.CopyTo(_draft.Bindings,0);
                 _draft.Move = _draft.Resize = Keys.Control;
                 RefreshLabels();
+            });
+            _updates = Add(this,16,416,172,() =>
+            {
+                using (var dialog = new UpdateForm(Font,_ru,updated)) dialog.ShowDialog(this);
             });
             _cancel = Add(this,210,416,112,() => DialogResult = DialogResult.Cancel);
             _save = Add(this,330,416,122,() =>
@@ -180,6 +184,8 @@ namespace HsReconnectorApp
             _cancel.Text = T("Cancel","Отмена");
             _defaults.Text = T("Reset hotkeys","Сбросить клавиши");
             _defaults.Visible = hotkeys;
+            _updates.Text = UiLanguage.Updates(_ru);
+            _updates.Visible = _page == 0;
             _note.ForeColor = DarkUi.Ink;
             _note.Text = hotkeys
                 ? T("Repeat a binding to clear it. Esc cancels. Scroll for more.",
