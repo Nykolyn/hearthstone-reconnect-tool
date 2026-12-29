@@ -6,6 +6,8 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Threading.Tasks;
 using HsReconnectorApp;
@@ -27,7 +29,7 @@ internal static class Program
         try
         {
             foreach (var group in new Action[]
-                     { Parser, Reconnecting, () => Tail(temp), () => Session(temp), Ini, () => Config(temp), Options, Overlay,
+                     { Parser, Blind, Reconnecting, () => Tail(temp), () => Session(temp), Ini, () => Config(temp), Options, Overlay,
                          Releases, () => Swapping(temp), Installing })
             {
                 try { group(); }
@@ -55,6 +57,8 @@ internal static class Program
     private static string Create(DateTime t) => Power(t, "CREATE_GAME");
     private static string GameType(DateTime t, string type) => "D " + Stamp(t) + " GameState.DebugPrintGame() - GameType=" + type;
     private static string Left(DateTime t) => "I " + Stamp(t) + " Network.DisconnectFromGameServer() - Reason: EndGameScreen ";
+
+    private static string Connect(DateTime t) => "I " + Stamp(t) + " Network.GotoGameServe() - address= 192.0.2.1:3724, game=1, client=1";
 
     private static MatchParser Parse(params string[] lines)
     {
@@ -146,6 +150,25 @@ internal static class Program
                      Change(at, "TURN value=2000000000"), Change(at, "BACON_IN_COMBAT_PHASE value=1") })
             junk.Feed(line, Now);
         Check("garbage lines are ignored", !junk.State.InMatch);
+    }
+
+    private static void Blind()
+    {
+        var at = Now.AddMinutes(-5);
+        var p = Parse(Connect(at));
+        Func<double, bool> blind = age => p.Blind(at.AddMinutes(-1), at.AddSeconds(age));
+        Check("connected, no CREATE_GAME: blind only after 60 s", !blind(60) && blind(60.1));
+        Check("a connection made before the game started does not count", !p.Blind(at.AddSeconds(1), Now));
+        p.Feed(Left(at.AddSeconds(90)), Now);
+        p.Feed(Connect(at.AddSeconds(100)), Now);
+        Check("still blind in the next match", blind(101));
+        p.Feed(Create(at.AddSeconds(102)), Now);
+        Check("CREATE_GAME ends it", !blind(102) && !blind(1000));
+
+        p = Parse(Create(at.AddSeconds(5)), GameType(at.AddSeconds(5), "GT_RANKED"), Connect(at), Left(at.AddSeconds(90)));
+        Check("never blind with CREATE_GAME, in any mode and reading order", !blind(1000));
+        p = Parse(Left(at));
+        Check("no connection: not blind", !blind(1000));
     }
 
     private static void Reconnecting()
@@ -256,6 +279,28 @@ internal static class Program
                 caughtUp = MatchTracker.CaughtUp;
             }
             Check("after a pause: not caught up until the gap is read", caughtUp && MatchTracker.Current.InMatch);
+
+            Action<string, int, int> connect = (name, minutesAgo, order) =>
+            {
+                var folder = Path.Combine(logs, name);
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(Path.Combine(folder, "GameNetLogger.log"), Connect(DateTime.Now.AddMinutes(-minutesAgo)) + "\n");
+                Directory.SetLastWriteTimeUtc(folder, DateTime.UtcNow.AddMinutes(order));
+            };
+            Func<bool, bool> blind = wanted =>
+            {
+                for (var watch = Stopwatch.StartNew(); watch.Elapsed < TimeSpan.FromSeconds(15); System.Threading.Thread.Sleep(50))
+                {
+                    MatchTracker.BeginPoll();
+                    if (MatchTracker.CaughtUp && MatchTracker.Blind == wanted) return true;
+                }
+                return false;
+            };
+            Check("Power.log is written: not blind", !MatchTracker.Blind);
+            connect("Hearthstone_4", 2, 2);
+            Check("no Power.log in a match: blind", blind(true) && !MatchTracker.Current.InMatch);
+            connect("Hearthstone_5", 0, 3);
+            Check("a new session is not blind", blind(false));
         }
         finally { GameServerLocator.HearthstoneDirectoryHint = null; }
     }
@@ -461,8 +506,27 @@ internal static class Program
         Check("exe locked: unchanged, no .new", failed && File.ReadAllText(exe) == "3" && !File.Exists(fresh));
 
         // Writable, but cannot be moved: the swap breaks after the exe has been moved away.
-        using (new FileStream(fresh, FileMode.OpenOrCreate, FileAccess.Read, FileShare.ReadWrite)) failed = fails("5");
-        Check("last move fails: the exe is moved back", failed && File.ReadAllText(exe) == "3" && !File.Exists(old));
+        // Windows allows the move if either the file or its folder does, so both must deny it.
+        File.WriteAllText(fresh, "");
+        var me = WindowsIdentity.GetCurrent().User;
+        Action<AccessControlModification> deny = change =>
+        {
+            var inside = Directory.GetAccessControl(folder);
+            inside.ModifyAccessRule(change, new FileSystemAccessRule(me,
+                FileSystemRights.DeleteSubdirectoriesAndFiles, AccessControlType.Deny), out _);
+            Directory.SetAccessControl(folder, inside);
+            var file = File.GetAccessControl(fresh);
+            file.ModifyAccessRule(change, new FileSystemAccessRule(me, FileSystemRights.Delete, AccessControlType.Deny), out _);
+            File.SetAccessControl(fresh, file);
+        };
+        try
+        {
+            deny(AccessControlModification.Add);
+            failed = fails("5");
+        }
+        finally { deny(AccessControlModification.Remove); }
+        Check("last move fails: the exe is moved back", failed && File.Exists(exe) && File.ReadAllText(exe) == "3"
+            && !File.Exists(old) && File.ReadAllText(fresh) == "5");
 
         File.Delete(fresh);
         Directory.CreateDirectory(fresh);

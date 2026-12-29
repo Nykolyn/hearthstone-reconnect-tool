@@ -26,12 +26,13 @@ namespace HsReconnectorApp
         private int _logRetries;
         private DateTime _reconnectedAt;
         private bool _autoHidden;      // the compact button is the active view, but hidden by UpdateOverlay
-        private bool _shownByHand;     // from the tray: stays until the rule would show it anyway
-        private bool _hideExplained;
+        private bool _shownByHand;     // from the tray or by switching the view: stays until the rule would show it anyway
+        private bool _hideExplained, _restartAsked;
 
         private bool CompactActive => _compact != null && (_compact.Visible || _autoHidden);
         private bool NeedsLogs => _view.Options.HideOutside || _view.Options.Auto;
-        private bool LogsMissing => _logCheck.IsCompleted && !GameLogConfig.ReadyForGame();
+        private bool LogsReady => GameLogConfig.ReadyForGame() && !MatchTracker.Blind;
+        private bool LogsMissing => _logCheck.IsCompleted && !LogsReady;
 
         internal static bool OverlayVisible(bool hideOutside, bool gameRunning, bool ourOrGameForeground,
             bool logsReady, bool inMatch) =>
@@ -71,6 +72,7 @@ namespace HsReconnectorApp
         private void WatchMatch()
         {
             if (Disposing || IsDisposed) return;
+            // Not LogsReady: a blind tracker must go on reading to notice when that changes.
             bool tracking = _gamePids.Length > 0 && NeedsLogs && GameLogConfig.ReadyForGame();
             if (tracking) MatchTracker.BeginPoll();
             // Until the first look at the logs is over nothing is known, so nothing changes.
@@ -87,7 +89,7 @@ namespace HsReconnectorApp
         {
             if (!_reconnectButton.Enabled) return;   // WORKING…, FAILED and so on stay for the cooldown
             var match = MatchTracker.Current;
-            string idle = _view.Options.Auto && _gamePids.Length > 0 && GameLogConfig.ReadyForGame() && !match.Duos
+            string idle = _view.Options.Auto && _gamePids.Length > 0 && LogsReady && !match.Duos
                 ? AutoCaption(match, DateTime.Now) : "RECONNECT";
             if (idle != _captionSource) CaptionText = idle;
         }
@@ -99,7 +101,7 @@ namespace HsReconnectorApp
             if (window == IntPtr.Zero) return;   // focus is just moving
             GetWindowThreadProcessId(window, out int pid);
             if (OverlayVisible(_view.Options.HideOutside, _gamePids.Length > 0,
-                pid == OwnPid || _gamePids.Contains(pid), GameLogConfig.ReadyForGame(), MatchTracker.Current.InMatch))
+                pid == OwnPid || _gamePids.Contains(pid), LogsReady, MatchTracker.Current.InMatch))
             {
                 _shownByHand = false;
                 if (!_autoHidden) return;

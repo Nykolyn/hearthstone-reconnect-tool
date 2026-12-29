@@ -283,7 +283,9 @@ namespace HsReconnectorApp
                 if (Visible || (_compact != null && _compact.Visible))
                 {
                     _hiddenView = null;
-                    _autoHidden = _shownByHand = false;
+                    _autoHidden = false;
+                    // At the start of the app the saved view opens by itself, not by hand.
+                    _shownByHand = minimal && !_view.StartMinimal;
                     _view.StartMinimal = _compact != null && _compact.Visible;
                     _view.Save();
                 }

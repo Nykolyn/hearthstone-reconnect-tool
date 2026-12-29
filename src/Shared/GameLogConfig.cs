@@ -31,6 +31,9 @@ namespace ReconnectorCore
         private static readonly object Sync = new object();
         private static volatile bool _readyForGame;
 
+        /// <summary>Start of the running game as of the last <see cref="EnsureForGame"/>, MaxValue without one.</summary>
+        internal static DateTime GameStartedAt { get; private set; }
+
         /// <summary>Returns <paramref name="text"/> unchanged when the key already has the value.</summary>
         internal static string SetIni(string text, string section, string key, string value)
         {
@@ -130,6 +133,7 @@ namespace ReconnectorCore
 
                     var ensured = Ensure(log, client);
                     var started = GameStarted();
+                    GameStartedAt = started ?? DateTime.MaxValue;
                     _readyForGame = started != null && Ready(log, client, started.Value);
                     return ensured;
                 }

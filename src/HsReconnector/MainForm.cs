@@ -278,8 +278,15 @@ namespace HsReconnectorApp
                 }
                 else if (NeedsLogs && LogsMissing)
                 {
-                    StatusText = "Restart Hearthstone to enable match tracking";
+                    const string restart = "Restart Hearthstone to enable match tracking";
+                    StatusText = restart;
                     _statusLabel.ForeColor = DarkUi.Gold;
+                    // Minimal mode has no status line.
+                    if (!_restartAsked && _tray?.Visible == true)
+                    {
+                        _restartAsked = true;
+                        ShowBalloon(UiLanguage.Display(restart, _view.Russian));
+                    }
                 }
                 else if (ReverseDnsPrimer.LastPrimedRange != null)
                 {

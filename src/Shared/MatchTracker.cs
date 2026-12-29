@@ -47,7 +47,7 @@ namespace ReconnectorCore
         // "D 23:01:59.5286558 " - the message of every line starts here.
         private const int Body = 19;
 
-        private DateTime _created, _left;
+        private DateTime _connected, _created, _left;   // _connected: the first connection only
         private bool _battlegrounds, _duos, _fightDone, _inGameEntity;
         private int _fight, _turn;
         private DateTime _turnAt, _fightStarted, _nextFight;
@@ -131,7 +131,11 @@ namespace ReconnectorCore
                 if (_left > _created) ClearMatch();
             }
             else
+            {
+                if (_connected == DateTime.MinValue && Skip(line, ref i, "Network.GotoGameServe") && TryTime(line, now, out at))
+                    _connected = at;
                 return;
+            }
 
             var inMatch = _battlegrounds && _created > _left;
             State = inMatch
@@ -152,6 +156,13 @@ namespace ReconnectorCore
             _fightStarted = _nextFight = DateTime.MinValue;
             _fightDone = false;
         }
+
+        /// <summary>
+        /// The running game connected to a match but wrote no Power.log about it. That takes up to
+        /// 13 s. Until a new game has made its log folder, the lines still come from an older game.
+        /// </summary>
+        internal bool Blind(DateTime gameStarted, DateTime now) =>
+            _created == DateTime.MinValue && _connected > gameStarted && now - _connected > TimeSpan.FromSeconds(60);
 
         private static bool Skip(string line, ref int i, string word)
         {
@@ -185,6 +196,7 @@ namespace ReconnectorCore
         private static readonly TimeSpan FolderInterval = TimeSpan.FromSeconds(3);
 
         private static volatile MatchState _current = MatchState.None;
+        private static volatile bool _blind;
         private static volatile bool _caughtUp;
         private static DateTime _polledUtc;
         private static int _polling;
@@ -200,6 +212,9 @@ namespace ReconnectorCore
 
         /// <summary>False until the logs were read, at first and after a pause: <see cref="Current"/> says nothing yet.</summary>
         public static bool CaughtUp => _caughtUp;
+
+        /// <summary>The game plays a match but writes no Power.log, whatever its settings say.</summary>
+        public static bool Blind => _blind;
 
         /// <summary>Reads what the logs gained, in the background. Returns at once.</summary>
         public static void BeginPoll()
@@ -246,6 +261,7 @@ namespace ReconnectorCore
 
             // Published only once caught up, so a backlog never shows an old fight as current.
             _current = parser.State;
+            _blind = parser.Blind(GameLogConfig.GameStartedAt, DateTime.Now);
         }
 
         public static bool ShouldReconnect(MatchState s, int fromFight, DateTime now)
