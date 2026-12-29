@@ -8,6 +8,18 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 - An app icon: a tavern mug whose handle is a return arrow, with a simplified version for the tray.
+- Auto reconnect in solo Battlegrounds, from fight 5 by default. Off by default. Frequent
+  reconnects can crash the game.
+- Updates from GitHub releases, verified by the SHA-256 GitHub publishes. Automatic by default, or
+  by hand with **Check for updates**. v1.1.0 has no updater, so download this version by hand once.
+- A **Battlegrounds** page in Settings.
+
+### Changed
+- The compact button now shows only during a Battlegrounds match. You can turn this off.
+- The app now writes Hearthstone's log settings (`log.config`, and the log size limit in
+  `client.config` in the game folder). Restart Hearthstone once for match tracking to work.
+  `Power.log` can grow to 100-200 MB per session.
+- The app now makes network requests to GitHub for updates. You can turn automatic updates off.
 
 ## [1.1.0] - 2026-12-26
 

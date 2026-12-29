@@ -1,12 +1,13 @@
 # How HS Reconnector works
 
 This page covers the technical details: which connection the tool closes and why, where
-Hearthstone's 15-second reconnect delay comes from, and how the app protects itself while running
+Hearthstone's 15-second reconnect delay comes from, how a fight is detected, and how the app protects itself while running
 as administrator.
 
 - [The disconnect](#the-disconnect)
 - [Never close the Battle.net connection (port 1119)](#never-close-the-battlenet-connection-port-1119)
 - [The 15-second reconnect delay (reverse DNS)](#the-15-second-reconnect-delay-reverse-dns)
+- [Detecting a fight](#detecting-a-fight)
 - [Running safely as administrator](#running-safely-as-administrator)
 - [Source layout](#source-layout)
 
@@ -129,6 +130,29 @@ powershell -ExecutionPolicy Bypass -File tools\prime-dns.ps1 -Remove
 Antivirus products often block hosts-file writes. When that happens the app still reconnects
 correctly, just slowly, and the status line says so.
 
+## Detecting a fight
+
+The app follows `Power.log` and `GameNetLogger.log` of the newest log session. The facts below were
+measured on 6 log sessions with 113 finished fights and 56 connection drops.
+
+- Every event appears twice in `Power.log`. Only the `GameState.` lines count.
+- `GameState.DebugPrintGame() - GameType=GT_BATTLEGROUNDS` marks a Battlegrounds match. Duos types
+  start with `GT_BATTLEGROUNDS_DUO`.
+- A fight starts when the game entity's `TURN` becomes even and `BACON_IN_COMBAT_PHASE` becomes 1
+  at the same timestamp. The fight number is `TURN / 2`.
+- The server has finished computing the fight when `TURN` becomes odd (median 1.6 s after the
+  start, at most 3.7 s) or, in the last fight, when `STATE` becomes `COMPLETE` (at most 3.2 s).
+- A reconnect prints `CREATE_GAME` again and a snapshot of the game, with tags that have no
+  `TAG_CHANGE`. A snapshot never counts as a fight start. 51 of the 56 drops came back in the
+  tavern. The other 5 were in the last fight and led to the normal end screen.
+- The match is over for the player when `GameNetLogger.log` prints
+  `Network.DisconnectFromGameServer()`. A reconnect doesn't print it. `STATE=COMPLETE` is not
+  enough, because it arrives while the last fight is still being animated.
+
+`Power.log` can reach 100-200 MB, so it is read in the background in chunks, and only new lines
+after the first pass. A fight that began more than 15 seconds ago never triggers a reconnect, so
+starting the app in the middle of a match is safe.
+
 ## Running safely as administrator
 
 The app has to run elevated, so it treats everything it loads and reads as potentially hostile:
@@ -141,8 +165,11 @@ The app has to run elevated, so it treats everything it loads and reads as poten
 - **Hearthstone's log is untrusted input.** The Hearthstone folder is writable by normal users,
   so the parsed address must match a strict IPv4 pattern, and only public ranges ever reach the
   hosts file.
-- **No network requests or auto-update.** The app stores preferences in the current user's
-  registry under `HKCU\Software\HS Reconnector\Minimal`.
+- **Downloads are checked.** The app talks only to GitHub, for updates. The download link must be
+  the one expected for that release, and the file must match the SHA-256 GitHub publishes. See
+  [updates](../SECURITY.md#updates) for what this doesn't cover.
+- **Preferences** are stored in the current user's registry under
+  `HKCU\Software\HS Reconnector\Minimal`.
 
 This doesn't cover DLLs that Windows loads before `Main` runs, which is why the README suggests
 keeping the exe in a folder only administrators can write to.
@@ -154,12 +181,18 @@ src/HsReconnector/Program.cs     Entry point, DLL-search hardening
 src/HsReconnector/MainForm.cs    The window, tray, hotkeys, status polling, cooldown
 src/HsReconnector/ExpandedView.cs, CompactForm.cs, ButtonSurface.cs, ButtonArt.cs
                                  The two views and the compact button drawing
+src/HsReconnector/MatchWatch.cs  Hides the button, reconnects by itself, counts down
+src/HsReconnector/Updater.cs, UpdateForm.cs
+                                 Update check, download, exe swap and the dialog
 src/HsReconnector/SettingsForm.cs, UserOptions.cs, UiLanguage.cs, DarkUi.cs
                                  Settings, saved shortcuts, translations, dark theme
 src/HsReconnector/app.manifest   requireAdministrator, DPI awareness
 src/Shared/ReconnectCore.cs      TCP enumeration and the disconnect
 src/Shared/GameServerLocator.cs  Finds the game server in Hearthstone's log
 src/Shared/ReverseDnsPrimer.cs   Removes the 15 s reverse-DNS stall
+src/Shared/MatchTracker.cs       Follows the match in Power.log and GameNetLogger.log
+src/Shared/GameLogConfig.cs      The two Hearthstone log settings
+tests/Checks                     Self-checks that build.ps1 runs
 tools/prime-dns.ps1              Apply or undo the hosts-file fix by hand
 build.ps1                        Build, check, package
 ```

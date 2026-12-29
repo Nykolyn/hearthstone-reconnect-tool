@@ -11,7 +11,7 @@ animations**. Press one button, or **Ctrl+F12** in game, and Hearthstone reconne
 you're already in. It's a standalone app and doesn't need Hearthstone Deck Tracker.
 
 **[⬇ Download HsReconnector.exe](https://github.com/Nykolyn/hearthstone-reconnect-tool/releases/latest/download/HsReconnector.exe)**
-(about 230 KB, nothing to install)
+(about 260 KB, nothing to install)
 
 ![HS Reconnector main window with the RECONNECT button, the status line, Settings and Instructions](docs/images/hs-reconnector.png)
 
@@ -28,9 +28,19 @@ you're already in. It's a standalone app and doesn't need Hearthstone Deck Track
 
 You need Windows 10 (1903 or newer) or Windows 11.
 
+If you have v1.1.0, download the next version by hand once. v1.1.0 can't update itself.
+
+On the first start the app may ask you to restart Hearthstone, so that
+[match tracking](docs/usage.md#match-tracking) can work.
+
 ## Features
 
 - Reconnects with one click, or with a global hotkey while Hearthstone has focus.
+- Can [reconnect by itself](docs/usage.md#auto-reconnect) in every solo Battlegrounds fight from
+  the one you choose. Off by default.
+- Shows the compact button [only during a Battlegrounds match](docs/usage.md#hiding-outside-a-match).
+  On by default, and you can turn it off.
+- [Updates itself](docs/usage.md#updates) from GitHub releases. You can turn that off too.
 - Closes only the game-server connection. You stay logged in to Battle.net.
 - Removes the [15-second wait](docs/how-it-works.md#the-15-second-reconnect-delay-reverse-dns)
   Hearthstone normally adds to every reconnect.
@@ -56,7 +66,8 @@ The [usage guide](docs/usage.md) covers every control, shortcut and status messa
 
 The app finds the current game server in Hearthstone's own network log and closes that one
 connection. Hearthstone then rejoins the match by itself. The Battle.net connection is never
-touched. [How it works](docs/how-it-works.md) has the technical details.
+touched. To know when a match or a fight is on, it reads Hearthstone's log files.
+[How it works](docs/how-it-works.md) has the technical details.
 
 ## Troubleshooting
 
@@ -64,8 +75,10 @@ touched. [How it works](docs/how-it-works.md) has the technical details.
 |---|---|
 | **Instructions** shows an exclamation mark | Another program is using one of the hotkeys. Close it, or pick another shortcut in **Settings → Hotkeys**. |
 | Reconnecting takes about 15 seconds | Something blocked the change to the hosts file, usually an antivirus. Allow it, or run [`tools/prime-dns.ps1`](tools/prime-dns.ps1) as administrator. |
-| The game crashes after several reconnects in one match | This is a Hearthstone bug. Wait a few seconds between reconnects. |
-| The antivirus flags or deletes the exe | Closing connections and editing the hosts file look suspicious to it. [Verify the file](#is-the-download-safe), then add an exception. |
+| The game crashes after several reconnects in one match | This is a Hearthstone bug, and frequent reconnects can trigger it. Wait a few seconds between them, or start auto reconnect from a later fight. |
+| The compact button disappeared | It hides outside a Battlegrounds match. Click the tray icon, or turn this off in **Settings → Battlegrounds**. |
+| `Restart Hearthstone to enable match tracking` | Restart Hearthstone. If the message stays, [add the log settings by hand](docs/usage.md#match-tracking). |
+| The antivirus flags or deletes the exe | Closing connections, editing the hosts file and replacing its own exe look suspicious to it. [Verify the file](#is-the-download-safe), then add an exception. |
 
 ## Is the download safe?
 
@@ -80,12 +93,18 @@ The app runs as administrator, so don't take the exe on trust:
   release.
 - **Build it yourself.** See [Building from source](#building-from-source).
 
-The app makes no network requests and has no telemetry. It changes three things on your PC:
+The app has no telemetry. Its only network requests go to GitHub, to check for a new version and
+download it. It changes these things on your PC:
 
 - **The game connection.** It closes only the game-server connection that belongs to `Hearthstone.exe`.
 - **The hosts file.** It adds one block marked `# BEGIN HsReconnector` / `# END HsReconnector` and
   backs up the original once to `hosts.hsreconnector.bak`. To undo it, run
   `tools\prime-dns.ps1 -Remove` or delete the block.
+- **Hearthstone's log settings.** It turns on the game's `Power.log` in
+  `%LocalAppData%\Blizzard\Hearthstone\log.config` and removes the log size limit in
+  `client.config` in the Hearthstone folder. `Power.log` can then grow to 100-200 MB per session.
+  [How to undo it](docs/usage.md#match-tracking).
+- **Its own exe,** when it installs an update.
 - **The registry.** It keeps your settings in `HKEY_CURRENT_USER\Software\HS Reconnector`.
 
 [SECURITY.md](SECURITY.md) has the full list.
@@ -93,9 +112,11 @@ The app makes no network requests and has no telemetry. It changes three things 
 ## FAQ
 
 **Can I get banned for this?**
-The app doesn't read or change game memory or game files. It closes one network connection, much
-like your Wi-Fi dropping for a moment. Forcing disconnects is still a gray area in Blizzard's Terms
-of Service, so use it at your own risk.
+The app doesn't read or change game memory. It reads the game's log files and writes one setting
+to `client.config` in the Hearthstone folder, the log size limit. To reconnect it closes one
+network connection, much like your Wi-Fi dropping for a moment. Forcing disconnects is still a gray
+area in Blizzard's Terms of Service. Blizzard may also judge automatic reconnects differently from
+a button you press yourself. Use it at your own risk.
 
 **Why does it need administrator rights?**
 Windows only lets an elevated program close another program's connection or edit the hosts file.
