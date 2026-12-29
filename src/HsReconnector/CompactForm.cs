@@ -148,11 +148,19 @@ namespace HsReconnectorApp
             language.DropDownItems["en"].Click += (s,e) => SetLanguage(false);
             menu.Items["mode"].Click += (s,e) => SwitchMode(!minimal);
             var pin = (ToolStripMenuItem)menu.Items["pin"];
+            var auto = (ToolStripMenuItem)menu.Items["auto"];
             menu.Opening += (s,e) =>
             {
                 if (_editing) { e.Cancel = true; return; }
                 pin.Checked = TopMost;
+                auto.Checked = _view.Options.Auto;
                 RefreshMenuKeys(menu);
+            };
+            // Read Options at click time: saving Settings replaces the object.
+            auto.Click += (s,e) =>
+            {
+                _view.Options.Auto = !_view.Options.Auto;
+                _view.Options.Save();
             };
             pin.Click += (s,e) =>
             {

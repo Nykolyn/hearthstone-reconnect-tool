@@ -13,6 +13,8 @@ namespace HsReconnectorApp
     {
         private const string Path = @"Software\HS Reconnector\Minimal";
         internal bool CloseToTray, MinimizeToTray;
+        internal bool HideOutside = true, Auto, AutoUpdate = true;
+        internal int AutoFrom = 5;
         internal Keys Move = Keys.Control, Resize = Keys.Control;
         internal readonly Keys[] Bindings = new Keys[7];
         internal Keys this[Command command] => Bindings[(int)command];
@@ -65,7 +67,8 @@ namespace HsReconnectorApp
         internal string Encode()
         {
             return (CloseToTray ? "1" : "0") + "," + (MinimizeToTray ? "1" : "0") + "," +
-                (int)Move + "," + (int)Resize + "," + string.Join(",", Array.ConvertAll(Bindings, k => (int)k));
+                (int)Move + "," + (int)Resize + "," + string.Join(",", Array.ConvertAll(Bindings, k => (int)k)) + "," +
+                (HideOutside ? "1" : "0") + "," + (Auto ? "1" : "0") + "," + AutoFrom + "," + (AutoUpdate ? "1" : "0");
         }
 
         internal static UserOptions Decode(string data)
@@ -73,8 +76,9 @@ namespace HsReconnectorApp
             var result = new UserOptions();
             if (string.IsNullOrEmpty(data) || data.Length > 200) return result;
             var parts = data.Split(',');
-            if (parts.Length != result.Bindings.Length + 4) return result;
-            int[] n = new int[parts.Length];
+            int old = result.Bindings.Length + 4; // as written by v1.1.0
+            if (parts.Length != old && parts.Length != old + 4) return result;
+            int[] n = new int[old];
             for (int i = 0; i < n.Length; i++)
                 if (!int.TryParse(parts[i], out n[i]) || n[i] < 0 || (i < 2 && n[i] > 1)) return result;
             result.CloseToTray = n[0] == 1;
@@ -82,7 +86,23 @@ namespace HsReconnectorApp
             result.Move = (Keys)n[2];
             result.Resize = (Keys)n[3];
             for (int i = 0; i < result.Bindings.Length; i++) result.Bindings[i] = (Keys)n[i+4];
-            return result.Valid() ? result : new UserOptions();
+            if (!result.Valid()) return new UserOptions();
+            // A bad value here resets only these four, not the hotkeys.
+            if (parts.Length > old && Flag(parts[old], out bool hide) && Flag(parts[old+1], out bool auto) &&
+                int.TryParse(parts[old+2], out int from) && from >= 1 && from <= 15 && Flag(parts[old+3], out bool update))
+            {
+                result.HideOutside = hide;
+                result.Auto = auto;
+                result.AutoFrom = from;
+                result.AutoUpdate = update;
+            }
+            return result;
+        }
+
+        private static bool Flag(string text, out bool value)
+        {
+            value = text == "1";
+            return value || text == "0";
         }
 
         private static bool StorageError(Exception ex) => ex is System.IO.IOException ||

@@ -9,15 +9,15 @@ namespace HsReconnectorApp
         private readonly UserOptions _draft;
         private readonly Button[] _values;
         private readonly Label[] _names;
-        private readonly Button _general, _keys, _save, _cancel, _defaults;
+        private readonly Button _general, _battle, _keys, _save, _cancel, _defaults;
         private readonly Panel _list, _choices;
-        private readonly Button[] _pairs = new Button[6];
-        private readonly Label[] _titles = new Label[3];
+        private readonly Button[] _pairs = new Button[8];
+        private readonly Label[] _titles = new Label[4];
         private readonly Label _note;
         private readonly Action _release;
         private readonly int _count;
-        private bool _ru, _hotkeys;
-        private int _capture = -1;
+        private bool _ru;
+        private int _page, _capture = -1; // pages: General, Battlegrounds, Hotkeys
         private string T(string en, string ru) => _ru ? ru : en;
         private static readonly string[] English = { "Reconnect · global", "Switch mode · global", "Exit",
             "Always on top", "Switch language", "Next theme", "Reset appearance" };
@@ -49,13 +49,14 @@ namespace HsReconnectorApp
                 parent.Controls.Add(b);
                 return b;
             }
-            _general = Add(this,16,14,214,() => Page(false));
-            _keys = Add(this,238,14,214,() => Page(true));
-            _list = new Panel { Bounds = new Rectangle(16,58,436,246), AutoScroll = true };
+            _general = Add(this,16,14,140,() => Page(0));
+            _battle = Add(this,164,14,140,() => Page(1));
+            _keys = Add(this,312,14,140,() => Page(2));
+            _list = new Panel { Bounds = new Rectangle(16,58,436,292), AutoScroll = true };
             Controls.Add(_list);
             _choices = new Panel { Bounds = _list.Bounds };
             Controls.Add(_choices);
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < _titles.Length; i++)
             {
                 int row = i;
                 int y = i * 78;
@@ -73,43 +74,53 @@ namespace HsReconnectorApp
                 _list.Controls.Add(_names[i]);
                 _values[i] = Add(_list,230,i*40,181,() => Choose(row));
             }
-            _note = new Label { Bounds = new Rectangle(16,313,436,48), ForeColor = DarkUi.Ink };
+            _note = new Label { Bounds = new Rectangle(16,359,436,48), ForeColor = DarkUi.Ink };
             Controls.Add(_note);
-            _defaults = Add(this,16,370,172,() =>
+            _defaults = Add(this,16,416,172,() =>
             {
                 var defaults = new UserOptions();
                 defaults.Bindings.CopyTo(_draft.Bindings,0);
                 _draft.Move = _draft.Resize = Keys.Control;
                 RefreshLabels();
             });
-            _cancel = Add(this,210,370,112,() => DialogResult = DialogResult.Cancel);
-            _save = Add(this,330,370,122,() =>
+            _cancel = Add(this,210,416,112,() => DialogResult = DialogResult.Cancel);
+            _save = Add(this,330,416,122,() =>
             {
                 string error = apply(_draft,_ru);
                 if (error == null) DialogResult = DialogResult.OK;
                 else Error(error);
             });
             CancelButton = _cancel;
-            ClientSize = new Size(468,418);
-            Page(false);
+            ClientSize = new Size(468,464);
+            Page(0);
             // Last, so the finished window is scaled once. Set earlier, labels are scaled again as they are added.
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
             ResumeLayout(true);
         }
 
-        private void Page(bool hotkeys)
+        private void Page(int page)
         {
-            _hotkeys = hotkeys;
+            _page = page;
             _list.AutoScrollPosition = Point.Empty;
             RefreshLabels();
         }
 
         private void SelectChoice(int row, bool second)
         {
-            if (row == 0) _ru = second;
-            if (row == 1) _draft.CloseToTray = second;
-            if (row == 2) _draft.MinimizeToTray = second;
+            if (_page == 0)
+            {
+                if (row == 0) _ru = second;
+                if (row == 1) _draft.CloseToTray = second;
+                if (row == 2) _draft.MinimizeToTray = second;
+                if (row == 3) _draft.AutoUpdate = !second;
+            }
+            else
+            {
+                if (row == 0) _draft.HideOutside = !second;
+                if (row == 1) _draft.Auto = second;
+                if (row == 2) _draft.AutoFrom = Math.Max(1, Math.Min(15, _draft.AutoFrom + (second ? 1 : -1)));
+            }
             RefreshLabels();
         }
 
@@ -121,7 +132,8 @@ namespace HsReconnectorApp
             button.AccessibleRole = AccessibleRole.PushButton;
         }
 
-        private void Choice(int row, string label, string first, string second, bool selected)
+        // selected: true = second button, false = first, null = neither (the − and + pair).
+        private void Choice(int row, string label, string first, string second, bool? selected)
         {
             _titles[row].Text = label;
             for (int i=0; i<2; i++)
@@ -139,23 +151,42 @@ namespace HsReconnectorApp
             _capture = -1;
             Text = T("Settings","Настройки");
             _general.Text = T("General","Общие");
+            _battle.Text = T("Battlegrounds","Поле боя");
             _keys.Text = T("Hotkeys","Горячие клавиши");
-            Highlight(_general,!_hotkeys);
-            Highlight(_keys,_hotkeys);
-            _list.Visible = _hotkeys;
-            _choices.Visible = !_hotkeys;
-            string tray = T("Minimize to tray","Свернуть в трей");
-            Choice(0,T("Language","Язык"),"English","Русский",_ru);
-            Choice(1,T("Close button ×","Кнопка закрытия ×"),T("Exit","Выход"),tray,_draft.CloseToTray);
-            Choice(2,T("Minimize button −","Кнопка сворачивания −"),T("Taskbar","Панель задач"),tray,_draft.MinimizeToTray);
+            bool hotkeys = _page == 2;
+            Highlight(_general,_page == 0);
+            Highlight(_battle,_page == 1);
+            Highlight(_keys,hotkeys);
+            _list.Visible = hotkeys;
+            _choices.Visible = !hotkeys;
+            string on = T("On","Вкл."), off = T("Off","Выкл.");
+            if (_page == 0)
+            {
+                string tray = T("Minimize to tray","Свернуть в трей");
+                Choice(0,T("Language","Язык"),"English","Русский",_ru);
+                Choice(1,T("Close button ×","Кнопка закрытия ×"),T("Exit","Выход"),tray,_draft.CloseToTray);
+                Choice(2,T("Minimize button −","Кнопка сворачивания −"),T("Taskbar","Панель задач"),tray,_draft.MinimizeToTray);
+                Choice(3,T("Automatic updates","Автообновление"),on,off,!_draft.AutoUpdate);
+            }
+            else if (_page == 1)
+            {
+                Choice(0,T("Compact button outside a match","Компактная кнопка вне матча"),
+                    T("Hide","Скрывать"),T("Always show","Показывать всегда"),!_draft.HideOutside);
+                Choice(1,T("Auto reconnect","Авто-реконнект"),off,on,_draft.Auto);
+                Choice(2,T("Start from fight ","Начинать с боя ") + _draft.AutoFrom,"−","+",null);
+            }
+            _titles[3].Visible = _pairs[6].Visible = _pairs[7].Visible = _page == 0;
             _save.Text = T("Save","Сохранить");
             _cancel.Text = T("Cancel","Отмена");
             _defaults.Text = T("Reset hotkeys","Сбросить клавиши");
-            _defaults.Visible = _hotkeys;
+            _defaults.Visible = hotkeys;
             _note.ForeColor = DarkUi.Ink;
-            _note.Text = _hotkeys
+            _note.Text = hotkeys
                 ? T("Repeat a binding to clear it. Esc cancels. Scroll for more.",
                     "Повтор снимает назначение. Esc — отмена. Ниже есть ещё команды.")
+                : _page == 1
+                ? T("Auto reconnect works in solo Battlegrounds only.",
+                    "Авто-реконнект работает только в одиночном режиме Поля боя.")
                 : T("The highlighted option is selected. Exit always closes the app.",
                     "Выбранный вариант выделен. «Выход» всегда закрывает приложение.");
             for (int i=0; i<_values.Length; i++)
@@ -181,7 +212,7 @@ namespace HsReconnectorApp
 
         private void Choose(int row)
         {
-            if (!_hotkeys || _capture == row) return;
+            if (_page != 2 || _capture == row) return;
             RefreshLabels();
             _release?.Invoke();
             _capture = row;

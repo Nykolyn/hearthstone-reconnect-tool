@@ -49,6 +49,7 @@ namespace HsReconnectorApp
             var menu = new ContextMenuStrip { ShowItemToolTips = false };
             Style(menu);
             menu.Items.Add(new ToolStripMenuItem(minimal ? "Expanded mode" : "Minimal mode") { Name = "mode" });
+            menu.Items.Add(new ToolStripMenuItem("Auto reconnect") { Name = "auto" });
             menu.Items.Add(new ToolStripMenuItem("Always on top")
                 { Name = "pin", CheckOnClick = true, Checked = pinned });
             var language = new ToolStripMenuItem("Language") { Name = "language" };

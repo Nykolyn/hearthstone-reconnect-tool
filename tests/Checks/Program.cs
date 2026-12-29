@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using HsReconnectorApp;
 using ReconnectorCore;
 
 // Plain asserts: one line per check, exit code 1 on failure.
@@ -22,7 +23,7 @@ internal static class Program
         try
         {
             foreach (var group in new Action[]
-                     { Parser, Reconnecting, () => Tail(temp), Ini, () => Config(temp) })
+                     { Parser, Reconnecting, () => Tail(temp), Ini, () => Config(temp), Options })
             {
                 try { group(); }
                 catch (Exception e) { Check("no exception: " + e, false); }
@@ -255,6 +256,36 @@ internal static class Program
         Check("I/O failure returns false", !GameLogConfig.Ensure(log, client));
         File.SetAttributes(client, FileAttributes.Normal);
         File.SetAttributes(log, FileAttributes.Normal);
+    }
+
+    private static void Options()
+    {
+        // As written by v1.1.0: two flags, two drag modifiers, seven bindings.
+        const string old = "1,1,65536,262144,131195,0,131159,0,0,0,0";
+        Func<UserOptions, bool> kept = o => o.CloseToTray && o.MinimizeToTray && (int)o.Move == 65536
+            && (int)o.Resize == 262144 && (int)o.Bindings[0] == 131195 && (int)o.Bindings[1] == 0;
+        Func<UserOptions, bool> defaults = o => o.HideOutside && !o.Auto && o.AutoFrom == 5 && o.AutoUpdate;
+
+        var v1 = UserOptions.Decode(old);
+        Check("v1.1.0 settings keep hotkeys, new fields default", kept(v1) && defaults(v1));
+        Check("new fields are appended", v1.Encode() == old + ",1,0,5,1");
+
+        v1.HideOutside = false; v1.Auto = true; v1.AutoFrom = 15; v1.AutoUpdate = false;
+        var back = UserOptions.Decode(v1.Encode());
+        Check("round trip of non-default values",
+            kept(back) && !back.HideOutside && back.Auto && back.AutoFrom == 15 && !back.AutoUpdate);
+        Check("AutoFrom 1 is accepted", UserOptions.Decode(old + ",1,0,1,1").AutoFrom == 1);
+
+        foreach (var tail in new[] { "0,1,0,0", "0,1,16,0", "0,1,x,0", "0,1,-1,0", "2,1,7,0", "0,2,7,0", "0,1,7,2" })
+        {
+            var o = UserOptions.Decode(old + "," + tail);
+            Check("bad new fields " + tail + ": hotkeys kept, four defaults", kept(o) && defaults(o));
+        }
+        foreach (var bad in new[] { old + ",0", old + ",0,1,7", old + ",0,1,7,0,0" })
+        {
+            var o = UserOptions.Decode(bad);
+            Check("wrong length " + bad.Split(',').Length + " gives defaults", !o.CloseToTray && defaults(o));
+        }
     }
 
     // --- replay of a real session -------------------------------------------------

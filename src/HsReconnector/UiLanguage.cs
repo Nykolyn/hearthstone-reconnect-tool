@@ -24,6 +24,7 @@ namespace HsReconnectorApp
             var items = menu.Items;
             items["mode"].Text = minimal ? (ru ? "Расширенный режим" : "Expanded mode")
                 : (ru ? "Компактный режим" : "Minimal mode");
+            items["auto"].Text = ru ? "Авто-реконнект" : "Auto reconnect";
             items["pin"].Text = ru ? "Поверх всех окон" : "Always on top";
             items["reset"].Text = ru ? "Сбросить оформление" : "Reset appearance";
             items["settings"].Text = ru ? "Настройки" : "Settings";
