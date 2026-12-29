@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace HsReconnectorApp
 {
@@ -232,13 +233,10 @@ namespace HsReconnectorApp
             bool plain = _skin == Skin.Graphite;
             var ink = _alert ? Color.FromArgb(255,166,138) : plain ? Color.GhostWhite :
                 _skin == Skin.Tavern ? Color.FromArgb(255,235,189) : Color.FromArgb(226,247,255);
-            using (var face = new Font(plain ? "Segoe UI" : "Georgia", 20f, FontStyle.Bold, GraphicsUnit.Pixel))
-            using (var glyphs = new GraphicsPath())
-            using (var format = StringFormat.GenericTypographic)
+            using (var glyphs = Caption(_buttonText, plain))
             using (var matrix = new Matrix())
             {
-                glyphs.AddString(_buttonText, face.FontFamily, (int)FontStyle.Bold, 100f, PointF.Empty, format);
-                var box = glyphs.GetBounds();
+                var box = CaptionBox(_buttonText, plain);
                 if (box.Width <= 0 || box.Height <= 0) return;
                 float scale = Math.Min((w - (plain ? 20 : hearth ? 70 : 58) * unit) / box.Width, (plain ? 0.29f : hearth ? .265f : 0.25f) * h / box.Height);
                 scale = Math.Min(scale, (plain ? 21f : hearth ? 20f : 19f) * Math.Min(w / 210f + .08f, h / 56f) / 100);
@@ -281,6 +279,43 @@ namespace HsReconnectorApp
                     return;
                 }
                 using (var paint = new SolidBrush(ink)) g.FillPath(paint, glyphs);
+            }
+        }
+
+        // Caption outlines at 100 px. Georgia's own digits differ in height and look like small
+        // letters, so its captions take their digits from a font where all are as tall as capitals.
+        private static GraphicsPath Caption(string text, bool plain)
+        {
+            var path = new GraphicsPath();
+            using (var letters = new Font(plain ? "Segoe UI" : "Georgia", 100f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var digits = new Font(plain ? "Segoe UI" : "Cambria", 100f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var format = new StringFormat(StringFormat.GenericTypographic))
+            using (var screen = Graphics.FromHwnd(IntPtr.Zero))
+            {
+                format.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
+                float Ascent(Font f) => f.Size * f.FontFamily.GetCellAscent(f.Style) / f.FontFamily.GetEmHeight(f.Style);
+                float x = 0;
+                foreach (string run in Regex.Split(text, "([0-9]+)"))
+                {
+                    if (run.Length == 0) continue;
+                    var font = char.IsDigit(run[0]) ? digits : letters;
+                    path.AddString(run, font.FontFamily, (int)font.Style, font.Size,
+                        new PointF(x, Ascent(letters) - Ascent(font)), format);
+                    x += screen.MeasureString(run, font, PointF.Empty, format).Width;
+                }
+            }
+            return path;
+        }
+
+        // The space a caption is fitted into. It ignores which digits and accents the caption has,
+        // so a countdown keeps its size and place.
+        internal static RectangleF CaptionBox(string text, bool plain)
+        {
+            using (var wide = Caption(Regex.Replace(text, "[0-9]", "0"), plain))
+            using (var tall = Caption("O", plain))
+            {
+                RectangleF width = wide.GetBounds(), height = tall.GetBounds();
+                return new RectangleF(width.X, height.Y, width.Width, height.Height);
             }
         }
     }

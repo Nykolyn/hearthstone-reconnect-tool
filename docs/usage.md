@@ -56,17 +56,25 @@ To turn it off, choose **Settings → Battlegrounds → Compact button outside a
 ## Auto reconnect
 
 This is off by default and works in **solo Battlegrounds only**. Turn it on in
-**Settings → Battlegrounds** or from the right-click menu. **Start from fight** sets the first
-fight to skip, from 1 to 15. The default is 5.
+**Settings → Battlegrounds** or from the right-click menu. **Start from turn** appears there once it
+is on and sets the turn of the first fight to skip, up to 15. The default is 6. With 0 it skips
+every fight, and so it does with 1.
 
 It reconnects once per fight: at least 2 seconds after the fight starts and once the server has
 finished computing it, or after 6 seconds at the latest. It never fires more than 15 seconds after
 the start. If you press the button or the hotkey during a fight, that fight is used up and auto
 reconnect leaves it alone. It needs [match tracking](#match-tracking).
 
-While it is on and a solo game can be tracked, the button reads `AUTO 1:23`, the estimated time to
-the next fight, or `AUTO` when there is no estimate. The estimate comes from typical round lengths
-and can be off. It doesn't decide when to reconnect.
+While it is on and a solo game can be tracked, the button shows what comes next:
+
+| Button | Meaning |
+|---|---|
+| `AUTO FROM TURN 6` | No match yet. |
+| `AUTO IN 5 TURNS` | Five more fights without auto reconnect, then it starts. The number drops when a fight begins. |
+| `AUTO 1:23` | The estimated time to the next fight, which it will skip. |
+| `AUTO` | It will skip the next fight, but there is no estimate. |
+
+The estimate comes from typical round lengths and can be off. It doesn't decide when to reconnect.
 
 Frequent reconnects can crash the game. Automating them may also be judged differently by Blizzard
 than pressing a button by hand, so turning it on is at your own risk.

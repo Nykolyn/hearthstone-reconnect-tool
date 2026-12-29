@@ -384,19 +384,19 @@ internal static class Program
         const string old = "1,1,65536,262144,131195,0,131159,0,0,0,0";
         Func<UserOptions, bool> kept = o => o.CloseToTray && o.MinimizeToTray && (int)o.Move == 65536
             && (int)o.Resize == 262144 && (int)o.Bindings[0] == 131195 && (int)o.Bindings[1] == 0;
-        Func<UserOptions, bool> defaults = o => o.HideOutside && !o.Auto && o.AutoFrom == 5 && o.AutoUpdate;
+        Func<UserOptions, bool> defaults = o => o.HideOutside && !o.Auto && o.AutoFrom == 6 && o.AutoUpdate;
 
         var v1 = UserOptions.Decode(old);
         Check("v1.1.0 settings keep hotkeys, new fields default", kept(v1) && defaults(v1));
-        Check("new fields are appended", v1.Encode() == old + ",1,0,5,1");
+        Check("new fields are appended", v1.Encode() == old + ",1,0,6,1");
 
         v1.HideOutside = false; v1.Auto = true; v1.AutoFrom = 15; v1.AutoUpdate = false;
         var back = UserOptions.Decode(v1.Encode());
         Check("round trip of non-default values",
             kept(back) && !back.HideOutside && back.Auto && back.AutoFrom == 15 && !back.AutoUpdate);
-        Check("AutoFrom 1 is accepted", UserOptions.Decode(old + ",1,0,1,1").AutoFrom == 1);
+        Check("AutoFrom 0 is accepted", UserOptions.Decode(old + ",1,0,0,1").AutoFrom == 0);
 
-        foreach (var tail in new[] { "0,1,0,0", "0,1,16,0", "0,1,x,0", "0,1,-1,0", "2,1,7,0", "0,2,7,0", "0,1,7,2" })
+        foreach (var tail in new[] { "0,1,16,0", "0,1,x,0", "0,1,-1,0", "2,1,7,0", "0,2,7,0", "0,1,7,2" })
         {
             var o = UserOptions.Decode(old + "," + tail);
             Check("bad new fields " + tail + ": hotkeys kept, four defaults", kept(o) && defaults(o));
@@ -430,12 +430,28 @@ internal static class Program
         Check("button disabled: does not fire", !fires(DateTime.MinValue, false));
 
         Func<DateTime, string> caption = next =>
-            MainForm.AutoCaption(new MatchState(true, false, 5, DateTime.MinValue, false, next), Now);
+            MainForm.AutoCaption(new MatchState(true, false, 5, DateTime.MinValue, false, next), 6, Now);
         Check("83 s", caption(Now.AddSeconds(83)) == "AUTO 1:23");
         Check("5 s", caption(Now.AddSeconds(5)) == "AUTO 0:05");
         Check("the last second is not 0:00", caption(Now.AddSeconds(0.4)) == "AUTO 0:01");
         Check("past", caption(Now) == "AUTO" && caption(Now.AddSeconds(-3)) == "AUTO");
         Check("unknown", caption(DateTime.MinValue) == "AUTO");
+
+        Func<int, int, string> waiting = (fight, from) => MainForm.AutoCaption(
+            new MatchState(true, false, fight, DateTime.MinValue, false, Now.AddSeconds(83)), from, Now);
+        Check("turns before the first automatic fight", waiting(0, 6) == "AUTO IN 5 TURNS"
+            && waiting(1, 6) == "AUTO IN 4 TURNS" && waiting(4, 6) == "AUTO IN 1 TURN" && waiting(5, 6) == "AUTO 1:23");
+        Check("every fight: no wait", waiting(0, 0) == "AUTO 1:23" && waiting(0, 1) == "AUTO 1:23");
+        Check("outside a match", MainForm.AutoCaption(MatchState.None, 6, Now) == "AUTO FROM TURN 6"
+            && MainForm.AutoCaption(MatchState.None, 0, Now) == "AUTO");
+        Check("Russian wait", UiLanguage.Display("AUTO IN 14 TURNS", true) == "АВТО ЧЕРЕЗ 14 БОЁВ"
+            && UiLanguage.Display("AUTO IN 5 TURNS", true) == "АВТО ЧЕРЕЗ 5 БОЁВ"
+            && UiLanguage.Display("AUTO IN 2 TURNS", true) == "АВТО ЧЕРЕЗ 2 БОЯ"
+            && UiLanguage.Display("AUTO IN 1 TURN", true) == "АВТО ЧЕРЕЗ 1 БОЙ"
+            && UiLanguage.Display("AUTO FROM TURN 6", true) == "АВТО С БОЯ 6");
+        foreach (var plain in new[] { true, false })
+            Check("the countdown keeps its size and place" + (plain ? " (plain)" : ""), Enumerable.Range(0, 170)
+                .Select(s => CompactForm.CaptionBox($"AUTO {s / 60}:{s % 60:00}", plain)).Distinct().Count() == 1);
 
         Check("Russian caption", UiLanguage.Display("AUTO 1:23", true) == "АВТО 1:23"
             && UiLanguage.Display("AUTO", true) == "АВТО" && UiLanguage.Display("AUTO 1:23", false) == "AUTO 1:23");

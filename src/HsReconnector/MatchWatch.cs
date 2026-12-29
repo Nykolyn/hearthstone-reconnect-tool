@@ -45,8 +45,11 @@ namespace HsReconnectorApp
             DateTime now) =>
             buttonEnabled && s.FightStarted > reconnectedAt && MatchTracker.ShouldReconnect(s, fromFight, now);
 
-        internal static string AutoCaption(MatchState s, DateTime now)
+        internal static string AutoCaption(MatchState s, int fromFight, DateTime now)
         {
+            int byHand = fromFight - s.Fight - 1;   // fights still to come before the first automatic one
+            if (byHand > 0)
+                return s.InMatch ? $"AUTO IN {byHand} TURN{(byHand == 1 ? "" : "S")}" : $"AUTO FROM TURN {fromFight}";
             if (s.NextFight <= now) return "AUTO";
             int left = (int)Math.Ceiling((s.NextFight - now).TotalSeconds);
             return $"AUTO {left / 60}:{left % 60:00}";
@@ -90,7 +93,7 @@ namespace HsReconnectorApp
             if (!_reconnectButton.Enabled) return;   // WORKING…, FAILED and so on stay for the cooldown
             var match = MatchTracker.Current;
             string idle = _view.Options.Auto && _gamePids.Length > 0 && LogsReady && !match.Duos
-                ? AutoCaption(match, DateTime.Now) : "RECONNECT";
+                ? AutoCaption(match, _view.Options.AutoFrom, DateTime.Now) : "RECONNECT";
             if (idle != _captionSource) CaptionText = idle;
         }
 

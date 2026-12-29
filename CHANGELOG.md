@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 - An app icon: a tavern mug whose handle is a return arrow, with a simplified version for the tray.
-- Auto reconnect in solo Battlegrounds, from fight 5 by default. Off by default. Frequent
+- Auto reconnect in solo Battlegrounds, from turn 6 by default. Off by default. Frequent
   reconnects can crash the game.
 - Updates from GitHub releases, verified by the SHA-256 GitHub publishes. Automatic by default, or
   by hand with **Check for updates**. v1.1.0 has no updater, so download this version by hand once.

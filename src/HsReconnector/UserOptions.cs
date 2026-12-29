@@ -14,8 +14,9 @@ namespace HsReconnectorApp
         private const string Path = @"Software\HS Reconnector\Minimal";
         internal bool CloseToTray, MinimizeToTray;
         internal bool HideOutside = true, Auto, AutoUpdate = true;
-        internal int AutoFrom = 5;
+        internal int AutoFrom = 6;   // 0 and 1 both mean every fight
         internal Keys Move = Keys.Control, Resize = Keys.Control;
+        internal const int MaxFrom = 15;
         internal readonly Keys[] Bindings = new Keys[7];
         internal Keys this[Command command] => Bindings[(int)command];
 
@@ -89,7 +90,7 @@ namespace HsReconnectorApp
             if (!result.Valid()) return new UserOptions();
             // A bad value here resets only these four, not the hotkeys.
             if (parts.Length > old && Flag(parts[old], out bool hide) && Flag(parts[old+1], out bool auto) &&
-                int.TryParse(parts[old+2], out int from) && from >= 1 && from <= 15 && Flag(parts[old+3], out bool update))
+                int.TryParse(parts[old+2], out int from) && from >= 0 && from <= MaxFrom && Flag(parts[old+3], out bool update))
             {
                 result.HideOutside = hide;
                 result.Auto = auto;

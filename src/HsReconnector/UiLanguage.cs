@@ -75,6 +75,13 @@ namespace HsReconnectorApp
                 return text.Replace("Closed ", "Закрыто: ").Replace("game server ", "")
                     .Replace("unrecognised game connection", "игровое соединение")
                     .Replace("port ", "порт ").Replace(" connection", "");
+            const string from = "AUTO FROM TURN ", left = "AUTO IN ";
+            if (text.StartsWith(from, StringComparison.Ordinal)) return "АВТО С БОЯ " + text.Substring(from.Length);
+            if (text.StartsWith(left, StringComparison.Ordinal))
+            {
+                int fights = int.Parse(text.Split(' ')[2]);   // 1 to 14
+                return $"АВТО ЧЕРЕЗ {fights} {(fights == 1 ? "БОЙ" : fights < 5 ? "БОЯ" : "БОЁВ")}";
+            }
             if (text.StartsWith("AUTO", StringComparison.Ordinal)) return "АВТО" + text.Substring(4);
             const string ready = "Ready — DNS primed ";
             if (text.StartsWith(ready, StringComparison.Ordinal)) return "Готово · DNS " + text.Substring(ready.Length);

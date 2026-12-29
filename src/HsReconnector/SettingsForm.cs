@@ -9,7 +9,8 @@ namespace HsReconnectorApp
         private readonly UserOptions _draft;
         private readonly Button[] _values;
         private readonly Label[] _names;
-        private readonly Button _general, _battle, _keys, _save, _cancel, _defaults, _updates;
+        private readonly Button _general, _battle, _keys, _save, _cancel, _defaults, _updates, _from;
+        private readonly ContextMenuStrip _fights = new ContextMenuStrip();
         private readonly Panel _list, _choices;
         private readonly Button[] _pairs = new Button[8];
         private readonly Label[] _titles = new Label[4];
@@ -66,6 +67,22 @@ namespace HsReconnectorApp
                 _pairs[2*i] = Add(_choices,0,y+26,214,() => SelectChoice(row,false));
                 _pairs[2*i+1] = Add(_choices,222,y+26,214,() => SelectChoice(row,true));
             }
+            // Takes the place of the third pair on the Battlegrounds page.
+            _from = Add(_choices,0,182,214,ShowFights);
+            _from.TextAlign = ContentAlignment.MiddleLeft;
+            _from.Paint += (s,e) =>
+            {
+                int d = _from.Height/8, x = _from.Width-3*d, y = _from.Height/2;
+                using (var ink = new SolidBrush(_from.ForeColor))
+                    e.Graphics.FillPolygon(ink,new[] { new Point(x-d,y-d/2), new Point(x+d,y-d/2), new Point(x,y+d-d/2) });
+            };
+            DarkUi.Style(_fights);
+            for (int i=0; i<=UserOptions.MaxFrom; i++)
+            {
+                int fight = i;
+                _fights.Items.Add(new ToolStripMenuItem("",null,(s,e) => { _draft.AutoFrom = fight; RefreshLabels(); }));
+            }
+            Disposed += (s,e) => _fights.Dispose();
             for (int i=0; i<_values.Length; i++)
             {
                 int row = i;
@@ -123,9 +140,22 @@ namespace HsReconnectorApp
             {
                 if (row == 0) _draft.HideOutside = !second;
                 if (row == 1) _draft.Auto = second;
-                if (row == 2) _draft.AutoFrom = Math.Max(1, Math.Min(15, _draft.AutoFrom + (second ? 1 : -1)));
             }
             RefreshLabels();
+        }
+
+        private string Fight(int from) => from == 0 ? T("0 · every fight","0 · в каждом бою") : from.ToString();
+
+        private void ShowFights()
+        {
+            for (int i=0; i<_fights.Items.Count; i++)
+            {
+                var item = (ToolStripMenuItem)_fights.Items[i];
+                item.Text = Fight(i);
+                item.Checked = i == _draft.AutoFrom;
+            }
+            _fights.Show(_from,0,_from.Height);
+            _fights.Items[_draft.AutoFrom].Select();
         }
 
         private static void Highlight(Button button, bool selected)
@@ -136,8 +166,7 @@ namespace HsReconnectorApp
             button.AccessibleRole = AccessibleRole.PushButton;
         }
 
-        // selected: true = second button, false = first, null = neither (the − and + pair).
-        private void Choice(int row, string label, string first, string second, bool? selected)
+        private void Choice(int row, string label, string first, string second, bool selected)
         {
             _titles[row].Text = label;
             for (int i=0; i<2; i++)
@@ -177,9 +206,14 @@ namespace HsReconnectorApp
                 Choice(0,T("Compact button outside a match","Компактная кнопка вне матча"),
                     T("Hide","Скрывать"),T("Always show","Показывать всегда"),!_draft.HideOutside);
                 Choice(1,T("Auto reconnect","Авто-реконнект"),off,on,_draft.Auto);
-                Choice(2,T("Start from fight ","Начинать с боя ") + _draft.AutoFrom,"−","+",null);
+                _titles[2].Text = T("Start from turn","Начинать с боя");
+                _from.Text = Fight(_draft.AutoFrom);
+                _from.AccessibleName = _titles[2].Text + " " + _from.Text;
             }
-            _titles[3].Visible = _pairs[6].Visible = _pairs[7].Visible = _page == 0;
+            _from.Visible = _page == 1 && _draft.Auto;
+            _titles[2].Visible = _page == 0 || _from.Visible;
+            for (int i=4; i<8; i++) _pairs[i].Visible = _page == 0;
+            _titles[3].Visible = _page == 0;
             _save.Text = T("Save","Сохранить");
             _cancel.Text = T("Cancel","Отмена");
             _defaults.Text = T("Reset hotkeys","Сбросить клавиши");
@@ -191,8 +225,11 @@ namespace HsReconnectorApp
                 ? T("Repeat a binding to clear it. Esc cancels. Scroll for more.",
                     "Повтор снимает назначение. Esc — отмена. Ниже есть ещё команды.")
                 : _page == 1
-                ? T("Auto reconnect works in solo Battlegrounds only.",
-                    "Авто-реконнект работает только в одиночном режиме Поля боя.")
+                ? (!_draft.Auto ? T("Auto reconnect works","Авто-реконнект работает") : _draft.AutoFrom < 2
+                    ? T("Reconnects by itself in every fight,","Программа сама переподключается в каждом бою,")
+                    : T($"Reconnects by itself in every fight from turn {_draft.AutoFrom} on,",
+                        $"Программа сама переподключается с боя {_draft.AutoFrom} и дальше,")) +
+                  T(" in solo Battlegrounds only."," только в одиночном режиме Поля боя.")
                 : T("The highlighted option is selected. Exit always closes the app.",
                     "Выбранный вариант выделен. «Выход» всегда закрывает приложение.");
             for (int i=0; i<_values.Length; i++)
