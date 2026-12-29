@@ -22,6 +22,8 @@ namespace HsReconnectorApp
         private readonly Timer _matchTimer = new Timer { Interval = 250 };
         private int[] _gamePids = new int[0];
         private Task _logCheck;        // the first look at the log settings of this game run
+        private Task _logRetry;
+        private int _logRetries;
         private DateTime _reconnectedAt;
         private bool _autoHidden;      // the compact button is the active view, but hidden by UpdateOverlay
         private bool _shownByHand;     // from the tray: stays until the rule would show it anyway
@@ -34,6 +36,13 @@ namespace HsReconnectorApp
         internal static bool OverlayVisible(bool hideOutside, bool gameRunning, bool ourOrGameForeground,
             bool logsReady, bool inMatch) =>
             !hideOutside || (gameRunning && ourOrGameForeground && (!logsReady || inMatch));
+
+        // A fight that began before the last reconnect is used up, even if its log line was
+        // read only later or the game took longer than the cooldown to come back.
+        // shortcut: a clock set back pauses this until it catches up, count fights if that matters.
+        internal static bool AutoFires(MatchState s, int fromFight, DateTime reconnectedAt, bool buttonEnabled,
+            DateTime now) =>
+            buttonEnabled && s.FightStarted > reconnectedAt && MatchTracker.ShouldReconnect(s, fromFight, now);
 
         internal static string AutoCaption(MatchState s, DateTime now)
         {
@@ -48,9 +57,14 @@ namespace HsReconnectorApp
             var pids = Reconnect.HearthstonePids();
             bool changed = _logCheck == null || !pids.SequenceEqual(_gamePids);
             _gamePids = pids;
-            if (changed) _logCheck = Task.Run(() => GameLogConfig.EnsureForGame());
-            // A file may have been busy. Once the answer is yes, it holds until the game exits.
-            else if (pids.Length > 0 && LogsMissing) Task.Run(() => GameLogConfig.EnsureForGame());
+            if (changed)
+            {
+                _logCheck = _logRetry = Task.Run(() => GameLogConfig.EnsureForGame());
+                _logRetries = 5;
+            }
+            // A file may have been busy. After a few tries only a restart of the game can help.
+            else if (pids.Length > 0 && LogsMissing && _logRetry.IsCompleted && _logRetries-- > 0)
+                _logRetry = Task.Run(() => GameLogConfig.EnsureForGame());
         }
 
         /// <summary>Every 250 ms.</summary>
@@ -62,12 +76,8 @@ namespace HsReconnectorApp
             // Until the first look at the logs is over nothing is known, so nothing changes.
             if (!_logCheck.IsCompleted || (tracking && !MatchTracker.CaughtUp)) return;
 
-            // A fight that began before the last reconnect is used up, even if its log line was
-            // read only later or the game took longer than the cooldown to come back.
-            // shortcut: a clock set back pauses this until it catches up, count fights if that matters.
-            var match = MatchTracker.Current;
-            if (tracking && _view.Options.Auto && _reconnectButton.Enabled && match.FightStarted > _reconnectedAt &&
-                MatchTracker.ShouldReconnect(match, _view.Options.AutoFrom, DateTime.Now))
+            if (tracking && _view.Options.Auto && AutoFires(MatchTracker.Current, _view.Options.AutoFrom,
+                _reconnectedAt, _reconnectButton.Enabled, DateTime.Now))
                 DoReconnect();
             ShowIdleCaption();
             UpdateOverlay();
@@ -94,7 +104,7 @@ namespace HsReconnectorApp
                 _shownByHand = false;
                 if (!_autoHidden) return;
                 _compact.ShowQuietly();
-                _autoHidden = false;
+                _autoHidden = !_compact.Visible;
             }
             else if (!_autoHidden && !_shownByHand)
             {

@@ -176,20 +176,29 @@ namespace ReconnectorCore
 
         private static void Apply(string path, string section, string[][] settings)
         {
+            // Swapped in as a whole: a crash half way must not lose the user's other settings.
+            // A replace that breaks can leave no file at path, then temp is the only copy of them.
+            var temp = path + ".tmp";
+            if (!File.Exists(path) && File.Exists(temp))
+                File.Move(temp, path);
+
             var text = Read(path);
             var wanted = Set(text, section, settings);
             if (wanted == text)
                 return;
 
-            // Swapped in as a whole: a crash half way must not lose the user's other settings.
-            var temp = path + ".tmp";
+            var complete = false;
             try
             {
                 File.WriteAllBytes(temp, Bytes.GetBytes(wanted));
+                complete = true;
                 if (File.Exists(path)) File.Replace(temp, path, null, true);
-                else File.Move(temp, path);
             }
-            finally { File.Delete(temp); }
+            finally
+            {
+                if (complete && !File.Exists(path)) File.Move(temp, path);
+                else File.Delete(temp);
+            }
         }
 
         private static bool ReadBy(string path, string section, string[][] settings, DateTime startedUtc)

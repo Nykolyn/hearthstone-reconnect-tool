@@ -240,6 +240,17 @@ internal static class Program
             Check("session read", becomes(true));
             write("Hearthstone_2", DateTime.UtcNow, "GT_RANKED");
             Check("a new session folder replaces the old state", becomes(false));
+
+            // Nobody polled for a while (options off), and a match began meanwhile.
+            System.Threading.Thread.Sleep(3500);
+            write("Hearthstone_3", DateTime.UtcNow.AddMinutes(1), "GT_BATTLEGROUNDS");
+            var caughtUp = false;
+            for (var watch = Stopwatch.StartNew(); !caughtUp && watch.Elapsed < TimeSpan.FromSeconds(15);)
+            {
+                MatchTracker.BeginPoll();
+                caughtUp = MatchTracker.CaughtUp;
+            }
+            Check("after a pause: not caught up until the gap is read", caughtUp && MatchTracker.Current.InMatch);
         }
         finally { GameServerLocator.HearthstoneDirectoryHint = null; }
     }
@@ -309,6 +320,9 @@ internal static class Program
         using (new FileStream(client, FileMode.Open, FileAccess.Read, FileShare.Read))
             Check("a file in use returns false", !GameLogConfig.Ensure(log, client));
         Check("and keeps its content", File.ReadAllText(client) == "[Mine]\r\nA=1\r\n");
+        File.Move(client, client + ".tmp");
+        Check("a swap that broke half way is finished, not started over", GameLogConfig.Ensure(log, client)
+            && File.ReadAllText(client).StartsWith("[Mine]\r\nA=1\r\n[Log]"));
         Check("no temp file is left", Directory.GetFiles(game).Length == 1
             && Directory.GetFiles(Path.GetDirectoryName(log)).Length == 1);
         File.SetAttributes(log, FileAttributes.Normal);
@@ -356,6 +370,14 @@ internal static class Program
         Check("logs not ready: visible", MainForm.OverlayVisible(true, true, true, false, false));
         Check("no match: hidden", !MainForm.OverlayVisible(true, true, true, true, false));
         Check("match: visible", MainForm.OverlayVisible(true, true, true, true, true));
+
+        var began = Now.AddSeconds(-8);
+        Func<DateTime, bool, bool> fires = (reconnected, enabled) => MainForm.AutoFires(
+            new MatchState(true, false, 5, began, true, DateTime.MinValue), 5, reconnected, enabled, Now);
+        Check("a new fight fires", fires(DateTime.MinValue, true) && fires(began.AddSeconds(-90), true));
+        Check("a fight older than the last reconnect does not", !fires(began.AddMilliseconds(100), true));
+        Check("the same fight after a slow reconnect does not", !fires(began.AddSeconds(2.5), true));
+        Check("button disabled: does not fire", !fires(DateTime.MinValue, false));
 
         Func<DateTime, string> caption = next =>
             MainForm.AutoCaption(new MatchState(true, false, 5, DateTime.MinValue, false, next), Now);

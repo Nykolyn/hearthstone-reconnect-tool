@@ -186,6 +186,7 @@ namespace ReconnectorCore
 
         private static volatile MatchState _current = MatchState.None;
         private static volatile bool _caughtUp;
+        private static DateTime _polledUtc;
         private static int _polling;
 
         // Touched only by the one running poll.
@@ -197,7 +198,7 @@ namespace ReconnectorCore
         /// <summary>Last published state. Never blocks.</summary>
         public static MatchState Current => _current;
 
-        /// <summary>False until the logs were read once: <see cref="Current"/> says nothing yet.</summary>
+        /// <summary>False until the logs were read, at first and after a pause: <see cref="Current"/> says nothing yet.</summary>
         public static bool CaughtUp => _caughtUp;
 
         /// <summary>Reads what the logs gained, in the background. Returns at once.</summary>
@@ -206,12 +207,16 @@ namespace ReconnectorCore
             if (Interlocked.CompareExchange(ref _polling, 1, 0) != 0)
                 return;
 
+            if (DateTime.UtcNow - _polledUtc >= FolderInterval)
+                _caughtUp = false;
+
             Task.Run(() =>
             {
                 try { Poll(); }
                 catch { /* log reading is best effort; the next poll tries again */ }
                 finally
                 {
+                    _polledUtc = DateTime.UtcNow;
                     _caughtUp = true;
                     Interlocked.Exchange(ref _polling, 0);
                 }

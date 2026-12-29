@@ -323,6 +323,8 @@ namespace HsReconnectorApp
                 var inner = ex is TypeInitializationException && ex.InnerException != null ? ex.InnerException : ex;
                 result = new ReconnectResult { Error = inner.Message };
             }
+            // A fight that began while the connection was being closed is used up too.
+            _reconnectedAt = DateTime.Now;
 
             if (!result.HearthstoneRunning)
             {
