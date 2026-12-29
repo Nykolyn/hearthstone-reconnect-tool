@@ -47,8 +47,9 @@ game or the app is in the foreground. The Expanded window never hides, and the h
 working.
 
 While the button is hidden, its icon stays in the tray. Left-click it to show the button, which
-stays until it would show on its own again. Right-click the icon for the menu. The first time the button
-hides, a notification explains this.
+stays until it would show on its own again. The same goes for the button you get by switching to
+Minimal mode yourself. Right-click the icon for the menu. The first time the button hides after the
+app starts, a notification explains this.
 
 To turn it off, choose **Settings → Battlegrounds → Compact button outside a match → Always show**.
 
@@ -63,9 +64,9 @@ finished computing it, or after 6 seconds at the latest. It never fires more tha
 the start. If you press the button or the hotkey during a fight, that fight is used up and auto
 reconnect leaves it alone. It needs [match tracking](#match-tracking).
 
-While it is on, the button reads `AUTO 1:23`, the estimated time to the next fight, or `AUTO` when
-there is no estimate. The estimate comes from typical round lengths and can be off. It doesn't
-decide when to reconnect.
+While it is on and a solo game can be tracked, the button reads `AUTO 1:23`, the estimated time to
+the next fight, or `AUTO` when there is no estimate. The estimate comes from typical round lengths
+and can be off. It doesn't decide when to reconnect.
 
 Frequent reconnects can crash the game. Automating them may also be judged differently by Blizzard
 than pressing a button by hand, so turning it on is at your own risk.
@@ -75,8 +76,10 @@ than pressing a button by hand, so turning it on is at your own risk.
 Hiding and auto reconnect read Hearthstone's `Power.log`. The game writes it in full only with two
 settings, which HS Reconnector adds itself. It checks them every time it starts and every time
 Hearthstone starts or closes, even with both features off. Hearthstone reads them only when it
-starts, so after the first change you see `Restart Hearthstone to enable match tracking`. Restart
-the game once.
+starts, so if it was already running when the app wrote them, you see
+`Restart Hearthstone to enable match tracking`. Restart the game once. The message is in the
+Expanded status line. While the app has a tray icon, as in Minimal mode, a notification also shows
+it, once per run of the app.
 
 Without the size limit `Power.log` can grow to 100-200 MB per session. This applies to everyone who
 runs the app.
@@ -104,11 +107,15 @@ FileSizeLimit.Int=-1
 ```
 
 The app writes `log.config` for the account it runs under. If you type another account's password
-at the administrator prompt, add the `[Power]` section to your own account's file by hand.
+at the administrator prompt, your game doesn't read that file. The app notices this about a minute
+into the first match: the compact button appears and you are asked to restart the game. Restarting
+isn't enough here. Add the `[Power]` section to your own account's file by hand, then restart the
+game. Until then auto reconnect never fires.
 
 To undo the settings, close HS Reconnector first, or it writes them back. Then delete the `[Power]`
 section from `log.config`, unless Deck Tracker or another tool needs it, and the
-`FileSizeLimit.Int=-1` line from `client.config`. The app keeps no copy of earlier values.
+`FileSizeLimit.Int=-1` line from `client.config`. The app keeps no copy of earlier values. The next
+time you start HS Reconnector, it adds them again.
 
 ## Updates
 
@@ -118,8 +125,9 @@ open the app. Until then the Expanded title bar shows both versions.
 
 To update right away, choose **Check for updates** in the right-click menu, the tray menu of a
 hidden app or **Settings → General**. **Download and install** installs the new version and
-restarts the app at once. Changes in Settings that you haven't saved are lost, so save them first.
-If you close the dialog during the download, the new version starts next time.
+restarts the app at once. If it has already been downloaded, the button is **Restart now**. Changes
+in Settings that you haven't saved are lost, so save them first. If you close the dialog during the
+download, the new version starts next time.
 
 The check and the download are ordinary HTTPS requests to GitHub with the header
 `User-Agent: HsReconnector`. GitHub sees your IP address. To stop the automatic check, choose
@@ -138,8 +146,9 @@ click its icon to bring the button forward, or right-click it for the menu. It c
 [hide outside a match](#hiding-outside-a-match).
 
 **Minimize to tray** hides either view and keeps the hotkeys working. Click the icon to bring the
-same view back, or press **Ctrl+Shift+F11** to open the other one. Restarting the app always opens
-a visible window.
+same view back, or press **Ctrl+Shift+F11** to open the other one. Restarting the app opens the view
+you used last. The compact button may then [hide outside a match](#hiding-outside-a-match); its icon
+stays in the tray.
 
 ## Appearance
 

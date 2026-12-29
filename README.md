@@ -112,11 +112,12 @@ download it. It changes these things on your PC:
 ## FAQ
 
 **Can I get banned for this?**
-The app doesn't read or change game memory. It reads the game's log files and writes one setting
-to `client.config` in the Hearthstone folder, the log size limit. To reconnect it closes one
-network connection, much like your Wi-Fi dropping for a moment. Forcing disconnects is still a gray
-area in Blizzard's Terms of Service. Blizzard may also judge automatic reconnects differently from
-a button you press yourself. Use it at your own risk.
+The app doesn't read or change game memory. It reads the game's log files and changes two of its
+settings files: `log.config`, to turn on `Power.log`, and `client.config` in the Hearthstone folder,
+to remove the log size limit. To reconnect it closes one network connection, much like your Wi-Fi
+dropping for a moment. Forcing disconnects is still a gray area in Blizzard's Terms of Service.
+Blizzard may also judge automatic reconnects differently from a button you press yourself. Use it at
+your own risk.
 
 **Why does it need administrator rights?**
 Windows only lets an elevated program close another program's connection or edit the hosts file.

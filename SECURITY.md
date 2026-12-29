@@ -27,6 +27,7 @@ written to a `.tmp` file next to the original and then swapped in.
 - `Power.log` and `GameNetLogger.log` of the newest log session, to follow the match, while the
   game runs and auto reconnect or hiding is on. Parsed as untrusted input.
 - `log.config` and `client.config`, to see whether the log settings are there.
+- The hosts file, to keep its own block and leave the rest unchanged.
 - The Hearthstone install location, from the running process or the uninstall registry key.
 - Which process owns the foreground window, to decide whether to show the compact button.
 - The list of TCP connections, filtered to Hearthstone's own.
