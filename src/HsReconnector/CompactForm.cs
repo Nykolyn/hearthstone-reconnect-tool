@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace HsReconnectorApp
@@ -226,7 +227,7 @@ namespace HsReconnectorApp
 
         private void ResetAppearance()
         {
-            if (_compact == null || !_compact.Visible)
+            if (!CompactActive)
             {
                 ResetExpanded();
                 return;
@@ -246,7 +247,7 @@ namespace HsReconnectorApp
         private void ShowInstructions()
         {
             if (_help != null && !_help.IsDisposed) { _help.Activate(); return; }
-            Form owner = _compact != null && _compact.Visible ? (Form)_compact : this;
+            Form owner = CompactActive ? (Form)_compact : this;
             RegisterShortcuts();
             var help = new InstructionsForm(_guideFont ?? _instructions.Font, ReconnectAvailable, SwitchAvailable,
                 _view.Russian, _view.Options);
@@ -281,6 +282,7 @@ namespace HsReconnectorApp
                 if (Visible || (_compact != null && _compact.Visible))
                 {
                     _hiddenView = null;
+                    _autoHidden = _shownByHand = false;
                     _view.StartMinimal = _compact != null && _compact.Visible;
                     _view.Save();
                 }
@@ -408,6 +410,19 @@ namespace HsReconnectorApp
                 RedrawButton();
             };
             ResumeLayout();
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr hwnd, int command);
+
+        // Shows the button over the game without taking the focus. Show() activates a TopMost form
+        // whatever ShowWithoutActivation says. WinForms updates Visible from WM_SHOWWINDOW.
+        internal void ShowQuietly()
+        {
+            const int showNoActivate = 4;
+            WindowState = FormWindowState.Normal;
+            Bounds = MinimalView.Fit(Bounds);
+            ShowWindow(Handle, showNoActivate);
         }
 
         internal void ResetAppearance()

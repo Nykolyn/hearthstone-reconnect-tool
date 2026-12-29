@@ -228,13 +228,9 @@ namespace ReconnectorCore
             }
         }
 
-        public static bool IsHearthstoneRunning()
-        {
-            var processes = Process.GetProcessesByName(HsProcessName);
-            foreach (var p in processes)
-                p.Dispose();
-            return processes.Length > 0;
-        }
+        /// <summary>Process ids of the running game, empty when it is not running.</summary>
+        public static int[] HearthstonePids() =>
+            Array.ConvertAll(Process.GetProcessesByName(HsProcessName), p => { using (p) return p.Id; });
 
         /// <summary>
         /// Closes Hearthstone's game-server connection so the client rejoins the match in progress.

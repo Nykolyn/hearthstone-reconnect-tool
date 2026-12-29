@@ -29,7 +29,7 @@ namespace HsReconnectorApp
 
         private Form _hiddenView;
         private ContextMenuStrip _hiddenMenu;
-        private Form ActiveView => _hiddenView ?? (_compact != null && _compact.Visible ? (Form)_compact : this);
+        private Form ActiveView => _hiddenView ?? (CompactActive ? (Form)_compact : this);
 
         private void HideToTray()
         {
@@ -42,6 +42,7 @@ namespace HsReconnectorApp
             _hiddenMenu.Items["exit"].Text = L("Exit", "Выход");
             // Hide preserves the main HWND and both global hotkey registrations.
             _hiddenView = view;
+            _autoHidden = false;
             view.Hide();
             SyncShell(this, EventArgs.Empty);
         }
@@ -50,13 +51,15 @@ namespace HsReconnectorApp
         {
             if (_switching || Disposing || IsDisposed) return;
             var view = ActiveView;
+            _shownByHand = view == _compact;
             if (view.WindowState == FormWindowState.Minimized)
                 view.WindowState = FormWindowState.Normal;
-            if (_hiddenView != null)
+            if (_hiddenView != null || _autoHidden)
             {
                 view.Bounds = MinimalView.Fit(view.Bounds);
                 view.Show();
                 _hiddenView = null;
+                _autoHidden = false;
                 SyncShell(this, EventArgs.Empty);
             }
             view.Activate();
@@ -97,7 +100,7 @@ namespace HsReconnectorApp
             var view = ActiveView;
             if (view.IsDisposed || view.Disposing || !view.IsHandleCreated) return;
             _tray.ContextMenuStrip = _hiddenView != null ? _hiddenMenu : view.ContextMenuStrip;
-            _tray.Visible = _hiddenView != null || (view.Visible && !view.ShowInTaskbar);
+            _tray.Visible = _hiddenView != null || _autoHidden || (view.Visible && !view.ShowInTaskbar);
         }
 
         private const int WM_HOTKEY = 0x0312;
@@ -159,7 +162,7 @@ namespace HsReconnectorApp
                 Text = "Hearthstone: checking…",
                 ForeColor = Color.Gainsboro,
                 Font = new Font("Segoe UI", 9.5f),
-                Bounds = new Rectangle(20, 85, 240, 22),
+                Bounds = new Rectangle(20, 80, 240, 36),   // two lines
                 TextAlign = ContentAlignment.MiddleLeft
             };
 
@@ -174,11 +177,12 @@ namespace HsReconnectorApp
                 _cooldownTimer.Stop();
                 _reconnectButton.Enabled = true;
                 if (ActiveControl == null) ActiveControl = _reconnectButton;
-                CaptionText = "RECONNECT";
+                ShowIdleCaption();
             };
 
             _statusPollTimer = new Timer { Interval = 2000 };
             _statusPollTimer.Tick += (s, e) => UpdateHsStatus();
+            _matchTimer.Tick += (s, e) => WatchMatch();
 
             // Checked before the first poll: without admin rights there is nothing useful to do,
             // and polling would already start reading Hearthstone's logs and the hosts file.
@@ -186,6 +190,7 @@ namespace HsReconnectorApp
             {
                 _statusPollTimer.Start();
                 UpdateHsStatus();
+                _matchTimer.Start();
             }
             else
             {
@@ -251,7 +256,8 @@ namespace HsReconnectorApp
 
         private void UpdateHsStatus()
         {
-            if (Reconnect.IsHearthstoneRunning())
+            WatchGame();
+            if (_gamePids.Length > 0)
             {
                 // Keep the game-server address cached in the background so pressing the button
                 // (or the hotkey mid-combat) costs no disk I/O before the disconnect. This also
@@ -263,6 +269,11 @@ namespace HsReconnectorApp
                 {
                     StatusText = "hosts write blocked — 15s stall stays";
                     _statusLabel.ForeColor = Color.OrangeRed;
+                }
+                else if (NeedsLogs && LogsMissing)
+                {
+                    StatusText = "Restart Hearthstone to enable match tracking";
+                    _statusLabel.ForeColor = DarkUi.Gold;
                 }
                 else if (ReverseDnsPrimer.LastPrimedRange != null)
                 {
@@ -287,6 +298,7 @@ namespace HsReconnectorApp
             if (!_reconnectButton.Enabled)
                 return;
 
+            _reconnectedAt = DateTime.Now;
             // Avoid moving keyboard focus to the next button during cooldown.
             if (ActiveControl == _reconnectButton) ActiveControl = null;
             _reconnectButton.Enabled = false;

@@ -79,9 +79,14 @@ namespace ReconnectorCore
                     if (Skip(line, ref i, "CREATE_GAME"))
                     {
                         if (!TryTime(line, now, out at)) return;
-                        if (_created < _left) ClearMatch();
+                        // The GameType line comes later. Until then a reconnect keeps the old type.
+                        if (_created < _left)
+                        {
+                            ClearMatch();
+                            _battlegrounds = _duos = false;
+                        }
                         _created = at;
-                        _battlegrounds = _duos = _fightDone = false;
+                        _fightDone = false;
                         _fightStarted = DateTime.MinValue;
                         _turnAt = DateTime.MinValue;
                     }
@@ -180,6 +185,7 @@ namespace ReconnectorCore
         private static readonly TimeSpan FolderInterval = TimeSpan.FromSeconds(3);
 
         private static volatile MatchState _current = MatchState.None;
+        private static volatile bool _caughtUp;
         private static int _polling;
 
         // Touched only by the one running poll.
@@ -191,6 +197,9 @@ namespace ReconnectorCore
         /// <summary>Last published state. Never blocks.</summary>
         public static MatchState Current => _current;
 
+        /// <summary>False until the logs were read once: <see cref="Current"/> says nothing yet.</summary>
+        public static bool CaughtUp => _caughtUp;
+
         /// <summary>Reads what the logs gained, in the background. Returns at once.</summary>
         public static void BeginPoll()
         {
@@ -201,7 +210,11 @@ namespace ReconnectorCore
             {
                 try { Poll(); }
                 catch { /* log reading is best effort; the next poll tries again */ }
-                finally { Interlocked.Exchange(ref _polling, 0); }
+                finally
+                {
+                    _caughtUp = true;
+                    Interlocked.Exchange(ref _polling, 0);
+                }
             });
         }
 

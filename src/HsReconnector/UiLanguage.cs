@@ -55,6 +55,7 @@ namespace HsReconnectorApp
                 case "FAILED": return "ОШИБКА";
                 case "Hearthstone: checking…": return "Проверка Hearthstone…";
                 case "Hearthstone: running": return "Hearthstone запущен";
+                case "Restart Hearthstone to enable match tracking": return "Перезапустите Hearthstone для слежения за матчем";
                 case "Hearthstone: not running": return "Hearthstone не запущен";
                 case "Not elevated — restart as admin!":
                 case "Not elevated — run as administrator": return "Запустите от администратора";
@@ -71,6 +72,7 @@ namespace HsReconnectorApp
                 return text.Replace("Closed ", "Закрыто: ").Replace("game server ", "")
                     .Replace("unrecognised game connection", "игровое соединение")
                     .Replace("port ", "порт ").Replace(" connection", "");
+            if (text.StartsWith("AUTO", StringComparison.Ordinal)) return "АВТО" + text.Substring(4);
             const string ready = "Ready — DNS primed ";
             if (text.StartsWith(ready, StringComparison.Ordinal)) return "Готово · DNS " + text.Substring(ready.Length);
             if (text.StartsWith("Error ", StringComparison.Ordinal)) return "Ошибка " + text.Substring(6);

@@ -23,7 +23,7 @@ internal static class Program
         try
         {
             foreach (var group in new Action[]
-                     { Parser, Reconnecting, () => Tail(temp), Ini, () => Config(temp), Options })
+                     { Parser, Reconnecting, () => Tail(temp), () => Session(temp), Ini, () => Config(temp), Options, Overlay })
             {
                 try { group(); }
                 catch (Exception e) { Check("no exception: " + e, false); }
@@ -82,9 +82,13 @@ internal static class Program
         Check("odd turn: fight done", p.State.FightDone && p.State.Fight == 5);
 
         var again = at.AddSeconds(5);
+        p.Feed(Create(again), Now);
+        s = p.State;
+        Check("reconnect, game type not read yet: still in match, no live fight",
+            s.InMatch && !s.Duos && s.FightStarted == DateTime.MinValue && !s.FightDone);
         foreach (var line in new[]
                  {
-                     Create(again), GameType(again, "GT_BATTLEGROUNDS"),
+                     GameType(again, "GT_BATTLEGROUNDS"),
                      Power(again, "    GameEntity EntityID=22"),
                      Power(again, "        tag=CARDTYPE value=GAME"),
                      Power(again, "        tag=TURN value=17"),
@@ -107,6 +111,7 @@ internal static class Program
         s = p.State;
         Check("disconnect leaves the match", !s.InMatch && s.Fight == 0 && s.NextFight == DateTime.MinValue);
         p.Feed(Create(at.AddSeconds(9)), Now);
+        Check("next game, type not read yet: not in match", !p.State.InMatch);
         p.Feed(GameType(at.AddSeconds(9), "GT_BATTLEGROUNDS"), Now);
         Check("next match starts clean", p.State.InMatch && p.State.Fight == 0 && p.State.NextFight == DateTime.MinValue);
 
@@ -205,6 +210,40 @@ internal static class Program
         Check("an endless line does not stall the reader", got.LastOrDefault() == "after");
     }
 
+    private static void Session(string temp)
+    {
+        var logs = Path.Combine(temp, "Hearthstone", "Logs");
+        Action<string, DateTime, string> write = (name, created, type) =>
+        {
+            var folder = Path.Combine(logs, name);
+            Directory.CreateDirectory(folder);
+            var at = DateTime.Now.AddMinutes(-1);
+            File.WriteAllLines(Path.Combine(folder, "Power.log"), new[] { Create(at), GameType(at, type) });
+            Directory.SetLastWriteTimeUtc(folder, created);
+        };
+        // The folder is looked up every 3 s.
+        Func<bool, bool> becomes = inMatch =>
+        {
+            for (var watch = Stopwatch.StartNew(); watch.Elapsed < TimeSpan.FromSeconds(15); System.Threading.Thread.Sleep(50))
+            {
+                MatchTracker.BeginPoll();
+                if (MatchTracker.CaughtUp && MatchTracker.Current.InMatch == inMatch) return true;
+            }
+            return false;
+        };
+
+        GameServerLocator.HearthstoneDirectoryHint = Path.GetDirectoryName(logs);
+        try
+        {
+            write("Hearthstone_1", DateTime.UtcNow.AddHours(-1), "GT_BATTLEGROUNDS");
+            Check("nothing read yet", !MatchTracker.CaughtUp && !MatchTracker.Current.InMatch);
+            Check("session read", becomes(true));
+            write("Hearthstone_2", DateTime.UtcNow, "GT_RANKED");
+            Check("a new session folder replaces the old state", becomes(false));
+        }
+        finally { GameServerLocator.HearthstoneDirectoryHint = null; }
+    }
+
     private static void Ini()
     {
         Func<string, string> set = t => GameLogConfig.SetIni(t, "Power", "Verbose", "True");
@@ -243,6 +282,10 @@ internal static class Program
         File.SetLastWriteTimeUtc(client, old);
         Check("not Ready with a wrong value", !GameLogConfig.Ready(log, client, DateTime.Now));
 
+        GameLogConfig.Ensure(log, client);
+        Check("a rewrite counts as written now", GameLogConfig.Ready(log, client, DateTime.Now.AddSeconds(1))
+            && !GameLogConfig.Ready(log, client, DateTime.Now.AddMinutes(-1)));
+
         // A BOM and bytes that are not UTF-8 must survive the rewrite.
         File.WriteAllBytes(log, new byte[] { 0xEF, 0xBB, 0xBF }.Concat(System.Text.Encoding.ASCII.GetBytes("[Power]\n;"))
             .Concat(new byte[] { 0xE9, (byte)'\n' }).ToArray());
@@ -255,6 +298,19 @@ internal static class Program
         File.SetAttributes(client, FileAttributes.ReadOnly);
         Check("I/O failure returns false", !GameLogConfig.Ensure(log, client));
         File.SetAttributes(client, FileAttributes.Normal);
+
+        File.WriteAllText(client, "[Mine]\r\nA=1\r\n");
+        using (var before = new StreamReader(new FileStream(client, FileMode.Open, FileAccess.Read,
+                   FileShare.ReadWrite | FileShare.Delete)))
+            Check("replaced as a whole, not written in place", GameLogConfig.Ensure(log, client)
+                && before.ReadToEnd() == "[Mine]\r\nA=1\r\n" && File.ReadAllText(client).StartsWith("[Mine]\r\nA=1\r\n[Log]"));
+
+        File.WriteAllText(client, "[Mine]\r\nA=1\r\n");
+        using (new FileStream(client, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Check("a file in use returns false", !GameLogConfig.Ensure(log, client));
+        Check("and keeps its content", File.ReadAllText(client) == "[Mine]\r\nA=1\r\n");
+        Check("no temp file is left", Directory.GetFiles(game).Length == 1
+            && Directory.GetFiles(Path.GetDirectoryName(log)).Length == 1);
         File.SetAttributes(log, FileAttributes.Normal);
     }
 
@@ -286,6 +342,33 @@ internal static class Program
             var o = UserOptions.Decode(bad);
             Check("wrong length " + bad.Split(',').Length + " gives defaults", !o.CloseToTray && defaults(o));
         }
+    }
+
+    private static void Overlay()
+    {
+        // hideOutside, gameRunning, ourOrGameForeground, logsReady, inMatch
+        Check("option off: always visible", MainForm.OverlayVisible(false, false, false, false, false)
+            && MainForm.OverlayVisible(false, true, false, true, false));
+        Check("game not running: hidden", !MainForm.OverlayVisible(true, false, true, true, true)
+            && !MainForm.OverlayVisible(true, false, true, false, false));
+        Check("another program in front: hidden", !MainForm.OverlayVisible(true, true, false, true, true)
+            && !MainForm.OverlayVisible(true, true, false, false, true));
+        Check("logs not ready: visible", MainForm.OverlayVisible(true, true, true, false, false));
+        Check("no match: hidden", !MainForm.OverlayVisible(true, true, true, true, false));
+        Check("match: visible", MainForm.OverlayVisible(true, true, true, true, true));
+
+        Func<DateTime, string> caption = next =>
+            MainForm.AutoCaption(new MatchState(true, false, 5, DateTime.MinValue, false, next), Now);
+        Check("83 s", caption(Now.AddSeconds(83)) == "AUTO 1:23");
+        Check("5 s", caption(Now.AddSeconds(5)) == "AUTO 0:05");
+        Check("the last second is not 0:00", caption(Now.AddSeconds(0.4)) == "AUTO 0:01");
+        Check("past", caption(Now) == "AUTO" && caption(Now.AddSeconds(-3)) == "AUTO");
+        Check("unknown", caption(DateTime.MinValue) == "AUTO");
+
+        Check("Russian caption", UiLanguage.Display("AUTO 1:23", true) == "АВТО 1:23"
+            && UiLanguage.Display("AUTO", true) == "АВТО" && UiLanguage.Display("AUTO 1:23", false) == "AUTO 1:23");
+        Check("Russian status", UiLanguage.Display("Restart Hearthstone to enable match tracking", true)
+            == "Перезапустите Hearthstone для слежения за матчем");
     }
 
     // --- replay of a real session -------------------------------------------------

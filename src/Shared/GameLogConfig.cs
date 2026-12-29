@@ -178,8 +178,18 @@ namespace ReconnectorCore
         {
             var text = Read(path);
             var wanted = Set(text, section, settings);
-            if (wanted != text)
-                File.WriteAllBytes(path, Bytes.GetBytes(wanted));
+            if (wanted == text)
+                return;
+
+            // Swapped in as a whole: a crash half way must not lose the user's other settings.
+            var temp = path + ".tmp";
+            try
+            {
+                File.WriteAllBytes(temp, Bytes.GetBytes(wanted));
+                if (File.Exists(path)) File.Replace(temp, path, null, true);
+                else File.Move(temp, path);
+            }
+            finally { File.Delete(temp); }
         }
 
         private static bool ReadBy(string path, string section, string[][] settings, DateTime startedUtc)
