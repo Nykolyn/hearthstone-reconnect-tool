@@ -48,8 +48,7 @@ working.
 
 While the button is hidden, its icon stays in the tray. Left-click it to show the button, which
 stays until it would show on its own again. The same goes for the button you get by switching to
-Minimal mode yourself. Right-click the icon for the menu. The first time the button hides after the
-app starts, a notification explains this.
+Minimal mode yourself. Right-click the icon for the menu.
 
 To turn it off, choose **Settings → Battlegrounds → Compact button outside a match → Always show**.
 

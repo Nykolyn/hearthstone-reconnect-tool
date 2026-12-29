@@ -27,7 +27,7 @@ namespace HsReconnectorApp
         private DateTime _reconnectedAt;
         private bool _autoHidden;      // the compact button is the active view, but hidden by UpdateOverlay
         private bool _shownByHand;     // from the tray or by switching the view: stays until the rule would show it anyway
-        private bool _hideExplained, _restartAsked;
+        private bool _restartAsked;
 
         private bool CompactActive => _compact != null && (_compact.Visible || _autoHidden);
         private bool NeedsLogs => _view.Options.HideOutside || _view.Options.Auto;
@@ -115,10 +115,6 @@ namespace HsReconnectorApp
             {
                 _autoHidden = true;   // before Hide, which calls SyncShell
                 _compact.Hide();
-                if (_hideExplained) return;
-                _hideExplained = true;
-                ShowBalloon(L("The button appears during a Battlegrounds match.",
-                    "Кнопка появится во время матча на Поле боя."));
             }
         }
 
